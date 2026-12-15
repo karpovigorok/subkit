@@ -2,6 +2,12 @@
 
 All notable changes to `subkit` will be documented in this file.
 
+## v3.0.2 - 2026-12-15
+
+### Fixed
+
+- Trial length shown as one day short in Stripe (14 days configured, 13 displayed). Checkout now sends `subscription_data.trial_period_days` instead of an absolute `trial_end` timestamp computed when the session was created, so the trial counts from when checkout completes.
+
 ## v3.0.1 - 2026-11-10
 
 ### Documentation

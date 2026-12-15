@@ -24,10 +24,6 @@ class StripeProvider implements PaymentProviderContract
     ): string {
         $builder = $user->newSubscription('default', $priceId);
 
-        if ($trialDays > 0) {
-            $builder->trialDays($trialDays);
-        }
-
         // Metadata goes through the builder so it lands on the Subscription (and survives renewals).
         // Cashier merges it safely with its own name/type keys; passing it as a session option would
         // collide under array_merge_recursive.
@@ -44,6 +40,13 @@ class StripeProvider implements PaymentProviderContract
             'transfer_data' => $extras['transfer_data'] ?? null,
             'application_fee_percent' => $extras['application_fee_percent'] ?? null,
         ]);
+
+        // Use trial_period_days (not Cashier's trialDays(), which sends an absolute trial_end timestamp
+        // computed now). Stripe counts the trial from when checkout completes, so the customer gets the
+        // full N days instead of N minus the time they spent on the checkout page ("13 instead of 14").
+        if ($trialDays > 0) {
+            $subscriptionData['trial_period_days'] = $trialDays;
+        }
 
         if ($subscriptionData !== []) {
             $sessionOptions['subscription_data'] = array_merge($sessionOptions['subscription_data'] ?? [], $subscriptionData);
