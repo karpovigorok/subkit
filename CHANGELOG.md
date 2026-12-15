@@ -2,6 +2,17 @@
 
 All notable changes to `subkit` will be documented in this file.
 
+## bug fix - 2026-12-15
+
+fix: Wrong trial days left in stripe
+
+### What's Changed
+
+* Bump stefanzweifel/changelog-updater-action from 1.12.0 to 1.13.1 by @dependabot[bot] in https://github.com/karpovigorok/subkit/pull/12
+* Bump stefanzweifel/changelog-updater-action from 1.13.1 to 1.13.3 by @dependabot[bot] in https://github.com/karpovigorok/subkit/pull/14
+
+**Full Changelog**: https://github.com/karpovigorok/subkit/compare/v3.0.1...v3.0.2
+
 ## v3.0.2 - 2026-12-15
 
 ### Fixed
@@ -76,9 +87,10 @@ New Blade component that renders privately assigned plans for the authenticated 
 
   ```blade
   <x-subkit::personal-offers
-  :success-url="route('dashboard')"
-  claim-label="Activate Offer"
+:success-url="route('dashboard')"
+claim-label="Activate Offer"
 />
+
 
 
   ```
@@ -100,6 +112,7 @@ SubscriptionService::checkout() now returns a CheckoutResult value object instea
   $result = SubKit::checkout(...);
   $url = $result->url;
   $wasInstant = $result->directlySubscribed;
+
 
 
 ```
