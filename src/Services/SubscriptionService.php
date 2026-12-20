@@ -389,7 +389,7 @@ class SubscriptionService
 
         $this->registry
             ->resolve('stripe')
-            ->cancelSubscription($sub->user, $immediately);
+            ->cancelSubscription($sub, $immediately);
     }
 
     public function resume(int $subscriptionId): void
@@ -406,7 +406,7 @@ class SubscriptionService
 
         $this->registry
             ->resolve('stripe')
-            ->resumeSubscription($sub->user);
+            ->resumeSubscription($sub);
     }
 
     // -------------------------------------------------------------------------

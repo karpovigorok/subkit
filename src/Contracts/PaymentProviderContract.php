@@ -3,6 +3,7 @@
 namespace SubKit\Contracts;
 
 use Illuminate\Database\Eloquent\Model;
+use Laravel\Cashier\Subscription as CashierSubscription;
 use SubKit\Models\TopUp;
 
 interface PaymentProviderContract
@@ -48,16 +49,16 @@ interface PaymentProviderContract
     ): string;
 
     /**
-     * Cancel the user's subscription.
+     * Cancel this specific subscription (a billable can hold several).
      * $immediately = false  →  cancel at period end (grace period)
      * $immediately = true   →  cancel right now
      */
-    public function cancelSubscription(Model $user, bool $immediately = false): void;
+    public function cancelSubscription(CashierSubscription $subscription, bool $immediately = false): void;
 
     /**
-     * Resume a subscription that is on a grace period (scheduled to cancel at period end).
+     * Resume this specific subscription, which is on a grace period (scheduled to cancel at period end).
      */
-    public function resumeSubscription(Model $user): void;
+    public function resumeSubscription(CashierSubscription $subscription): void;
 
     /**
      * Create a billing portal session and return its URL.

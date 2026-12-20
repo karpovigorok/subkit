@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use Illuminate\Database\Eloquent\Model;
+use Laravel\Cashier\Subscription as CashierSubscription;
 use SubKit\Contracts\PaymentProviderContract;
 use SubKit\Models\TopUp;
 
@@ -47,9 +48,21 @@ class FakeProvider implements PaymentProviderContract
         return 'https://fake.test/top-up';
     }
 
-    public function cancelSubscription(Model $user, bool $immediately = false): void {}
+    /** @var list<array{subscription: CashierSubscription, immediately: bool}> */
+    public array $cancelCalls = [];
 
-    public function resumeSubscription(Model $user): void {}
+    /** @var list<CashierSubscription> */
+    public array $resumeCalls = [];
+
+    public function cancelSubscription(CashierSubscription $subscription, bool $immediately = false): void
+    {
+        $this->cancelCalls[] = compact('subscription', 'immediately');
+    }
+
+    public function resumeSubscription(CashierSubscription $subscription): void
+    {
+        $this->resumeCalls[] = $subscription;
+    }
 
     public function createBillingPortalSession(Model $user, string $returnUrl): string
     {

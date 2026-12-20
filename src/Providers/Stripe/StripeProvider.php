@@ -3,6 +3,7 @@
 namespace SubKit\Providers\Stripe;
 
 use Illuminate\Database\Eloquent\Model;
+use Laravel\Cashier\Subscription as CashierSubscription;
 use SubKit\Contracts\PaymentProviderContract;
 use SubKit\Models\TopUp;
 
@@ -83,16 +84,14 @@ class StripeProvider implements PaymentProviderContract
         return $user->checkout([$priceId => 1], $sessionOptions)->url;
     }
 
-    public function cancelSubscription(Model $user, bool $immediately = false): void
+    public function cancelSubscription(CashierSubscription $subscription, bool $immediately = false): void
     {
-        $immediately
-            ? $user->subscription('default')->cancelNow()
-            : $user->subscription('default')->cancel();
+        $immediately ? $subscription->cancelNow() : $subscription->cancel();
     }
 
-    public function resumeSubscription(Model $user): void
+    public function resumeSubscription(CashierSubscription $subscription): void
     {
-        $user->subscription('default')->resume();
+        $subscription->resume();
     }
 
     public function createBillingPortalSession(Model $user, string $returnUrl): string
