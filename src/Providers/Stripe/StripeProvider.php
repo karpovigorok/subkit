@@ -22,8 +22,9 @@ class StripeProvider implements PaymentProviderContract
         ?int $trialDays = null,
         array $options = [],
         array $extras = [],
+        string $type = 'default',
     ): string {
-        $builder = $user->newSubscription('default', $priceId);
+        $builder = $user->newSubscription($type, $priceId);
 
         // Metadata goes through the builder so it lands on the Subscription (and survives renewals).
         // Cashier merges it safely with its own name/type keys; passing it as a session option would

@@ -243,7 +243,7 @@ class SubscriptionService
         $user = $this->user($userId ?? throw new RuntimeException('A user is required for checkout.'));
 
         if ($plan->price === null || $plan->price === 0) {
-            $this->subscribeDirectly($user, $providerPrice?->provider_price_id, $plan->code);
+            $this->subscribeDirectly($user, $providerPrice?->provider_price_id, $plan->code, $plan->group);
 
             return new CheckoutResult(url: $successUrl, directlySubscribed: true);
         }
@@ -268,6 +268,7 @@ class SubscriptionService
             trialDays: $plan->trial_days,
             options: $options,
             extras: $extras,
+            type: $plan->group,
         );
 
         return new CheckoutResult(url: $url, directlySubscribed: false);
@@ -327,10 +328,10 @@ class SubscriptionService
         return app()->bound('request') ? app('request') : null;
     }
 
-    private function subscribeDirectly(Model $user, ?string $priceId, ?string $planCode = null): void
+    private function subscribeDirectly(Model $user, ?string $priceId, ?string $planCode = null, string $type = 'default'): void
     {
         if ($priceId !== null) {
-            $user->newSubscription('default', $priceId)->create();
+            $user->newSubscription($type, $priceId)->create();
         } else {
             // $0 plan with no Stripe price — create a local subscription record.
             // Use getForeignKey() so it works for any billable model (User → user_id, Team → team_id).
@@ -338,7 +339,7 @@ class SubscriptionService
             // hasAccess() and getCapabilities() will work; cancel/resume/portal require a real Stripe price.
             CashierSubscription::create([
                 $user->getForeignKey() => $user->getKey(),
-                'type' => 'default',
+                'type' => $type,
                 'stripe_id' => 'local_'.Str::uuid(),
                 'stripe_status' => 'active',
                 'stripe_price' => $planCode ? 'local:'.$planCode : null,

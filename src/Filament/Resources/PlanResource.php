@@ -115,6 +115,29 @@ class PlanResource extends Resource
                         ->helperText('When disabled, subscribers cannot cancel this plan from their subscription page.'),
                 ]),
 
+            Section::make('Subscription rules (advanced)')
+                ->description('Only needed when you sell more than one independent subscription. Otherwise leave the defaults.')
+                ->collapsed()
+                ->columns(2)
+                ->schema([
+                    TextInput::make('group')
+                        ->label('Group')
+                        ->required()
+                        ->default('default')
+                        ->maxLength(50)
+                        ->datalist(fn (): array => Plan::query()->distinct()->orderBy('group')->pluck('group')->all())
+                        ->helperText('A subscriber holds one live subscription per group. Plans that replace each other (Starter, Pro) share a group. Leave as "default" unless you sell independent products.'),
+
+                    TextInput::make('tier')
+                        ->label('Tier')
+                        ->numeric()
+                        ->required()
+                        ->default(0)
+                        ->minValue(0)
+                        ->maxValue(65535)
+                        ->helperText('Orders plans inside a group: a higher tier is an upgrade, a lower one a downgrade. Leave 0 to order by price.'),
+                ]),
+
             Section::make('Description')
                 ->schema([
                     Textarea::make('description')
@@ -190,6 +213,14 @@ class PlanResource extends Resource
                 TextColumn::make('name')
                     ->label('Name')
                     ->searchable(),
+
+                TextColumn::make('group')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('tier')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('interval')
                     ->label('Interval')

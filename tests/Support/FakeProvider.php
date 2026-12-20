@@ -29,8 +29,9 @@ class FakeProvider implements PaymentProviderContract
         ?int $trialDays = null,
         array $options = [],
         array $extras = [],
+        string $type = 'default',
     ): string {
-        $this->subscriptionCall = compact('priceId', 'options', 'extras');
+        $this->subscriptionCall = compact('priceId', 'options', 'extras', 'type');
 
         return 'https://fake.test/subscription';
     }

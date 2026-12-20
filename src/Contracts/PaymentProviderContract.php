@@ -19,6 +19,7 @@ interface PaymentProviderContract
      * @param  array<string, mixed>  $options  Provider-specific overrides passed to the checkout builder.
      * @param  array<string, mixed>  $extras  Validated output of the checkout hook (metadata, transfer_data,
      *                                        application_fee_percent). See SubKit\Checkout\CheckoutOptions.
+     * @param  string  $type  Cashier subscription type: the plan's group.
      */
     public function createCheckoutSession(
         Model $user,
@@ -28,6 +29,7 @@ interface PaymentProviderContract
         ?int $trialDays = null,
         array $options = [],
         array $extras = [],
+        string $type = 'default',
     ): string;
 
     /**

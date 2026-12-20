@@ -30,6 +30,8 @@ class Plan extends Model
 
     protected $fillable = [
         'code',
+        'group',
+        'tier',
         'name',
         'description',
         'interval',
@@ -46,6 +48,7 @@ class Plan extends Model
     {
         return [
             'interval' => SubscriptionInterval::class,
+            'tier' => 'integer',
             'trial_days' => 'integer',
             'price' => 'integer',
             'is_active' => 'boolean',
@@ -74,6 +77,24 @@ class Plan extends Model
                 return $symbol.number_format($this->price / 100, 2);
             },
         );
+    }
+
+    /**
+     * Order two plans of the same group: negative when this plan is below $other (switching to
+     * $other is an upgrade), positive when above (a downgrade), 0 when equal. Compares `tier`
+     * first, then the monthly equivalent of the price (yearly / 12).
+     */
+    public function compareTo(Plan $other): int
+    {
+        return $this->tier <=> $other->tier
+            ?: $this->monthlyPrice() <=> $other->monthlyPrice();
+    }
+
+    private function monthlyPrice(): float
+    {
+        $price = (int) $this->price;
+
+        return $this->interval === SubscriptionInterval::Yearly ? $price / 12 : (float) $price;
     }
 
     protected static function booted(): void
