@@ -14,10 +14,14 @@ use SubKit\Events\SubscriptionCreated;
 use SubKit\Events\SubscriptionPastDue;
 use SubKit\Events\SubscriptionPaused;
 use SubKit\Events\SubscriptionPaymentMethodChanged;
+use SubKit\Events\SubscriptionPlanChanged;
 use SubKit\Events\SubscriptionResumed;
 use SubKit\Events\SubscriptionTrialStarted;
 use SubKit\Events\TopUpPurchased;
+use SubKit\Models\PlanProviderPrice;
+use SubKit\Models\ScheduledPlanChange;
 use SubKit\Models\TopUp;
+use SubKit\Services\PlanChangeResult;
 
 class WebhookEventDispatcher
 {
@@ -25,6 +29,12 @@ class WebhookEventDispatcher
     private const TOP_UP_EVENTS = [
         'checkout.session.completed',
         'checkout.session.async_payment_succeeded',
+    ];
+
+    /** A schedule that ended without our doing (dashboard, expiry): any pending downgrade is gone. */
+    private const SCHEDULE_ENDED_EVENTS = [
+        'subscription_schedule.canceled',
+        'subscription_schedule.released',
     ];
 
     /**
@@ -37,8 +47,16 @@ class WebhookEventDispatcher
     {
         $payload = $event->payload;
         $isTopUp = in_array($payload['type'] ?? '', self::TOP_UP_EVENTS, true);
+        $isScheduleEnd = in_array($payload['type'] ?? '', self::SCHEDULE_ENDED_EVENTS, true);
 
-        if ($isTopUp !== ($event instanceof WebhookReceived)) {
+        // Top-up and schedule events have no Cashier handler, so they arrive only as WebhookReceived.
+        if (($isTopUp || $isScheduleEnd) !== ($event instanceof WebhookReceived)) {
+            return;
+        }
+
+        if ($isScheduleEnd) {
+            $this->handleScheduleEnded($payload);
+
             return;
         }
 
@@ -93,6 +111,22 @@ class WebhookEventDispatcher
         );
     }
 
+    private function handleScheduleEnded(array $payload): void
+    {
+        $schedule = $payload['data']['object'] ?? [];
+        $stripeSubscriptionId = $schedule['subscription'] ?? $schedule['released_subscription'] ?? null;
+
+        if (! $stripeSubscriptionId) {
+            return;
+        }
+
+        $subscription = CashierSubscription::where('stripe_id', $stripeSubscriptionId)->first();
+
+        if ($subscription) {
+            ScheduledPlanChange::where('subscription_id', $subscription->id)->delete();
+        }
+    }
+
     private function handleCreated(Model $user, ?CashierSubscription $subscription, array $payload): void
     {
         SubscriptionCreated::dispatch($user, $subscription, $payload);
@@ -118,6 +152,20 @@ class WebhookEventDispatcher
                 'paused' => SubscriptionPaused::dispatch($user, $subscription, $payload),
                 default => null,
             };
+        }
+
+        // Price change (an item swapped); a quantity change alone is not a plan change
+        $previousPrice = data_get($previous, 'items.data.0.price.id');
+        $currentPrice = data_get($current, 'items.data.0.price.id');
+
+        if ($previousPrice !== null && $currentPrice !== null && $previousPrice !== $currentPrice) {
+            $from = PlanProviderPrice::where('provider_price_id', $previousPrice)->first()?->plan;
+            $to = PlanProviderPrice::where('provider_price_id', $currentPrice)->first()?->plan;
+            $direction = $from && $to
+                ? ($from->compareTo($to) > 0 ? PlanChangeResult::DOWNGRADE : PlanChangeResult::UPGRADE)
+                : null;
+
+            SubscriptionPlanChanged::dispatch($user, $subscription, $from, $to, $direction, $payload);
         }
 
         // Card set after creation (Checkout) or replaced (billing portal): no status change involved

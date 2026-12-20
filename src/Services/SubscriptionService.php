@@ -19,6 +19,7 @@ use SubKit\Exceptions\PlanChangeRequiredException;
 use SubKit\Models\CheckoutResult;
 use SubKit\Models\Plan;
 use SubKit\Models\PlanProviderPrice;
+use SubKit\Models\ScheduledPlanChange;
 use SubKit\Models\TopUp;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -459,6 +460,7 @@ class SubscriptionService
 
         if ($current->is($new)) {
             $adapter->cancelScheduledPlanChange($subscription);
+            ScheduledPlanChange::where('subscription_id', $subscription->id)->delete();
 
             return new PlanChangeResult(PlanChangeResult::UNCHANGED, $new);
         }
@@ -470,10 +472,18 @@ class SubscriptionService
 
             $effectiveAt = $adapter->schedulePlanChange($subscription, $priceId);
 
+            ScheduledPlanChange::updateOrCreate(
+                ['subscription_id' => $subscription->id],
+                ['plan_id' => $new->id, 'effective_at' => $effectiveAt],
+            );
+
             return new PlanChangeResult(PlanChangeResult::SCHEDULED, $new, $direction, $effectiveAt);
         }
 
         $adapter->changePlan($subscription, $priceId);
+
+        // Changing the price now replaces any downgrade that was waiting.
+        ScheduledPlanChange::where('subscription_id', $subscription->id)->delete();
 
         $owner = $subscription->owner;
         if ($owner !== null && method_exists($owner, 'flushCapabilitiesCache')) {
@@ -481,6 +491,14 @@ class SubscriptionService
         }
 
         return new PlanChangeResult(PlanChangeResult::CHANGED, $new, $direction, now());
+    }
+
+    /**
+     * The downgrade waiting for the end of the paid period, if any (its plan and start date).
+     */
+    public function scheduledPlanChange(CashierSubscription $subscription): ?ScheduledPlanChange
+    {
+        return ScheduledPlanChange::with('plan')->where('subscription_id', $subscription->id)->first();
     }
 
     /**

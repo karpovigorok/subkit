@@ -9,8 +9,11 @@ use Laravel\Cashier\Events\WebhookHandled;
 use Laravel\Cashier\Events\WebhookReceived;
 use SubKit\Console\EndSupersededLocalPlansCommand;
 use SubKit\Events\SubscriptionActivated;
+use SubKit\Events\SubscriptionCanceled;
 use SubKit\Events\SubscriptionCreated;
 use SubKit\Events\SubscriptionPaymentMethodChanged;
+use SubKit\Events\SubscriptionPlanChanged;
+use SubKit\Listeners\ClearScheduledPlanChange;
 use SubKit\Listeners\EndLocalPlansOnPaidSubscription;
 use SubKit\Listeners\FlushCapabilitiesCacheOnWebhook;
 use SubKit\Listeners\SyncPaymentMethodFromSubscription;
@@ -93,6 +96,8 @@ class SubKitServiceProvider extends ServiceProvider
         Event::listen(SubscriptionCreated::class, SyncPaymentMethodFromSubscription::class);
         Event::listen(SubscriptionActivated::class, SyncPaymentMethodFromSubscription::class);
         Event::listen(SubscriptionPaymentMethodChanged::class, SyncPaymentMethodFromSubscription::class);
+        Event::listen(SubscriptionPlanChanged::class, ClearScheduledPlanChange::class);
+        Event::listen(SubscriptionCanceled::class, ClearScheduledPlanChange::class);
 
         if (config('subkit.billable_model')) {
             Event::listen(WebhookHandled::class, FlushCapabilitiesCacheOnWebhook::class);
