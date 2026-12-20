@@ -2,6 +2,10 @@
 
 return [
     'subscribed_instantly' => 'Your plan has been activated.',
+    'plan_changed' => 'Your plan is now :plan.',
+    'plan_change_scheduled' => 'Your plan will change to :plan on :date. Until then you keep your current plan.',
+    'plan_unchanged' => 'You are on :plan; no change is scheduled.',
+    'plan_change_required' => 'You already have a paid subscription. Change its plan instead of subscribing again.',
 
     'pricing' => [
         'toggle_monthly' => 'Monthly',

@@ -23,6 +23,8 @@ Route::middleware(config('subkit.web.middleware', ['web']))
             ->name('manage.cancel');
         Route::post('subkit/subscriptions/{id}/resume', [ManageSubscriptionsController::class, 'resume'])
             ->name('manage.resume');
+        Route::post('subkit/subscriptions/{id}/change-plan', [ManageSubscriptionsController::class, 'changePlan'])
+            ->name('manage.change-plan');
 
         Route::post('subkit/billing-portal', BillingPortalController::class)
             ->name('billing-portal');
@@ -48,4 +50,8 @@ Route::middleware(config('subkit.api.middleware', ['api']))
             ->name('subscriptions.cancel');
         Route::post('subscriptions/{id}/resume', [SubscriptionController::class, 'resume'])
             ->name('subscriptions.resume');
+        Route::post('subscriptions/{id}/change-plan', [SubscriptionController::class, 'changePlan'])
+            ->name('subscriptions.change-plan');
+        Route::get('subscriptions/{id}/change-plan/preview', [SubscriptionController::class, 'previewPlanChange'])
+            ->name('subscriptions.change-plan.preview');
     });

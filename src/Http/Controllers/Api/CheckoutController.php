@@ -5,6 +5,7 @@ namespace SubKit\Http\Controllers\Api;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use SubKit\Exceptions\PlanChangeRequiredException;
 use SubKit\Services\SubscriptionService;
 
 class CheckoutController extends Controller
@@ -23,13 +24,23 @@ class CheckoutController extends Controller
             'provider' => ['sometimes', 'string'],
         ]);
 
-        $result = $this->service->checkout(
-            planCode: $data['plan_code'],
-            userId: $this->service->resolveBillable($request, $data['company_id'] ?? null, SubscriptionService::ABILITY_CHECKOUT),
-            successUrl: $data['success_url'],
-            cancelUrl: $data['cancel_url'],
-            provider: $data['provider'] ?? 'stripe',
-        );
+        try {
+            $result = $this->service->checkout(
+                planCode: $data['plan_code'],
+                userId: $this->service->resolveBillable($request, $data['company_id'] ?? null, SubscriptionService::ABILITY_CHECKOUT),
+                successUrl: $data['success_url'],
+                cancelUrl: $data['cancel_url'],
+                provider: $data['provider'] ?? 'stripe',
+            );
+        } catch (PlanChangeRequiredException $e) {
+            // The client should call change_plan_url instead of subscribing again.
+            return response()->json([
+                'message' => $e->getMessage(),
+                'subscription_id' => $e->subscription->id,
+                'plan_code' => $e->planCode,
+                'change_plan_url' => route('subkit.subscriptions.change-plan', ['id' => $e->subscription->id]),
+            ], 409);
+        }
 
         if ($result->directlySubscribed) {
             return response()->json([
