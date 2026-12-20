@@ -57,6 +57,8 @@ Drop the manage component into your dashboard or account page:
 
 This renders the user's active subscriptions: plan name, status badge, trial/renewal dates, and action buttons (Cancel, Resume, Manage Billing). Renders nothing if the user has no subscriptions.
 
+The component lists the subscriptions of the same billable the Cancel / Resume / Manage Billing actions act for: the one returned by `SubKit::resolveBillableUsing()` (for example the current team), otherwise the authenticated user. If you registered `SubKit::authorizeBillableUsing()`, it is asked for the `view` ability; a user it does not allow sees nothing. See [B2B usage](b2b.md).
+
 ### All manage-subscriptions props
 
 | Prop | Type | Default | Description |

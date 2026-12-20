@@ -77,6 +77,34 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | End Local Plans On Paid Subscription
+    |--------------------------------------------------------------------------
+    |
+    | A local plan ($0, no Stripe price, e.g. a demo) is a stand-in until the
+    | billable pays. When a real subscription is created, the local one is
+    | ended so the billable never holds two active plans. Set to false to keep
+    | both (capabilities still prefer the real subscription).
+    |
+    */
+
+    'end_local_plans_on_paid' => true,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sync Payment Method From Subscription
+    |--------------------------------------------------------------------------
+    |
+    | Stripe Checkout stores the card on the subscription (default_payment_method),
+    | not on the customer, so Cashier's pm_type / pm_last_four stay empty after the
+    | first payment. When enabled, the card is copied from the subscription when it
+    | is created or activated. Needs the billable to have Cashier's pm_* columns.
+    |
+    */
+
+    'sync_payment_method_from_subscription' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Billable Search Column
     |--------------------------------------------------------------------------
     |

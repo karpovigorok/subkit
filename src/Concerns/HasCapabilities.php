@@ -4,6 +4,7 @@ namespace SubKit\Concerns;
 
 use Illuminate\Support\Facades\Cache;
 use SubKit\Models\Plan;
+use SubKit\Services\LocalSubscriptions;
 
 /**
  * Backend-only trait for host-app billable models (User, Team, etc.).
@@ -42,8 +43,16 @@ trait HasCapabilities
     {
         $empty = ['limits' => []];
 
+        // A billable can briefly hold several active subscriptions (a local demo plus a paid one).
+        // The real subscription wins over a local one, then the newest; never row order.
         $subscription = $this->subscriptions()
             ->where('stripe_status', 'active')
+            ->get()
+            ->sortBy([
+                fn ($a, $b) => LocalSubscriptions::isLocal($a) <=> LocalSubscriptions::isLocal($b),
+                fn ($a, $b) => $b->created_at <=> $a->created_at,
+                fn ($a, $b) => $b->id <=> $a->id,
+            ])
             ->first();
 
         if (! $subscription) {

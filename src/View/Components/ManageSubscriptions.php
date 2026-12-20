@@ -3,7 +3,10 @@
 namespace SubKit\View\Components;
 
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use SubKit\Models\Plan;
 use SubKit\Models\PlanProviderPrice;
 use SubKit\Services\SubscriptionService;
 
@@ -29,12 +32,32 @@ class ManageSubscriptions extends BaseSubscriptionComponent
 
         $this->isGuest = $user === null;
 
-        $this->subscriptions = $user !== null
-            ? $service->forUser((string) $user->id)
+        $billable = $this->resolveBillable($service);
+
+        $this->subscriptions = $billable !== null
+            ? $service->forUser($billable)
             : new Collection;
 
         $this->nextBillingDates = $this->resolveNextBillingDates();
         $this->plans = $this->resolvePlans();
+    }
+
+    /**
+     * The billable whose subscriptions are listed: the same one the cancel / resume / portal actions
+     * act for (resolveBillableUsing(), else the authenticated user), and only if the host's
+     * authorizeBillableUsing() rule lets the user `view` it. Null for guests and for anyone not allowed.
+     */
+    private function resolveBillable(SubscriptionService $service): ?Model
+    {
+        if (auth()->user() === null) {
+            return null;
+        }
+
+        try {
+            return $service->resolveBillable(request(), null, SubscriptionService::ABILITY_VIEW);
+        } catch (AuthorizationException) {
+            return null;
+        }
     }
 
     protected function componentName(): string
@@ -81,9 +104,12 @@ class ManageSubscriptions extends BaseSubscriptionComponent
         $plans = [];
 
         foreach ($this->subscriptions as $subscription) {
-            $plans[$subscription->id] = PlanProviderPrice::where('provider_price_id', $subscription->stripe_price)
-                ->first()
-                ?->plan;
+            $price = (string) $subscription->stripe_price;
+
+            // Local ($0) subscriptions store `local:{plan code}` instead of a provider price id.
+            $plans[$subscription->id] = str_starts_with($price, 'local:')
+                ? Plan::where('code', substr($price, 6))->first()
+                : PlanProviderPrice::where('provider_price_id', $price)->first()?->plan;
         }
 
         return $plans;

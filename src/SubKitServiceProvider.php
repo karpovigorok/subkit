@@ -7,7 +7,12 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Cashier\Events\WebhookHandled;
 use Laravel\Cashier\Events\WebhookReceived;
+use SubKit\Console\EndSupersededLocalPlansCommand;
+use SubKit\Events\SubscriptionActivated;
+use SubKit\Events\SubscriptionCreated;
+use SubKit\Listeners\EndLocalPlansOnPaidSubscription;
 use SubKit\Listeners\FlushCapabilitiesCacheOnWebhook;
+use SubKit\Listeners\SyncPaymentMethodFromSubscription;
 use SubKit\Listeners\WebhookEventDispatcher;
 use SubKit\Services\ProviderRegistry;
 use SubKit\Services\SubscriptionService;
@@ -43,6 +48,8 @@ class SubKitServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
+            $this->commands([EndSupersededLocalPlansCommand::class]);
+
             $this->publishes([
                 __DIR__.'/../config/subkit.php' => config_path('subkit.php'),
             ], 'subkit-config');
@@ -81,6 +88,9 @@ class SubKitServiceProvider extends ServiceProvider
 
         Event::listen(WebhookHandled::class, WebhookEventDispatcher::class);
         Event::listen(WebhookReceived::class, WebhookEventDispatcher::class); // Top-ups: Cashier has no checkout.session handler
+        Event::listen(SubscriptionCreated::class, EndLocalPlansOnPaidSubscription::class);
+        Event::listen(SubscriptionCreated::class, SyncPaymentMethodFromSubscription::class);
+        Event::listen(SubscriptionActivated::class, SyncPaymentMethodFromSubscription::class);
 
         if (config('subkit.billable_model')) {
             Event::listen(WebhookHandled::class, FlushCapabilitiesCacheOnWebhook::class);

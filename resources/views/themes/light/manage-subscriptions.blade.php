@@ -46,6 +46,9 @@
             {{-- Period info --}}
             <div class="mt-3 space-y-1 text-sm text-gray-500">
                 <p>Started <span class="font-medium text-gray-700">{{ $subscription->created_at->format('M j, Y') }}</span></p>
+                @if ($subscription->owner?->pm_type)
+                    <p>Payment <span class="font-medium text-gray-700">{{ ucfirst($subscription->owner->pm_type) }}@if ($subscription->owner->pm_last_four) ···· {{ $subscription->owner->pm_last_four }}@endif</span></p>
+                @endif
 
                 @if ($subscription->onTrial() && $subscription->trial_ends_at)
                     <p>Trial ends <span
