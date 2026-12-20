@@ -46,6 +46,8 @@ Route::middleware(config('subkit.api.middleware', ['api']))
 
         Route::get('subscriptions/user', [SubscriptionController::class, 'forUser'])
             ->name('subscriptions.user');
+        Route::get('subscriptions/current', [SubscriptionController::class, 'current'])
+            ->name('subscriptions.current');
         Route::post('subscriptions/{id}/cancel', [SubscriptionController::class, 'cancel'])
             ->name('subscriptions.cancel');
         Route::post('subscriptions/{id}/resume', [SubscriptionController::class, 'resume'])

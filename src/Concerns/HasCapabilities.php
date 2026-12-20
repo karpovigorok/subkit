@@ -60,17 +60,7 @@ trait HasCapabilities
 
         // A billable can briefly hold several active subscriptions (a local demo plus a paid one).
         // The real subscription wins over a local one, then the newest; never row order.
-        $subscription = $this->subscriptions()
-            ->whereIn('stripe_status', LocalSubscriptions::LIVE_STATUSES)
-            // A subscription cancelled at period end still counts until `ends_at` passes.
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
-            ->get()
-            ->sortBy([
-                fn ($a, $b) => LocalSubscriptions::isLocal($a) <=> LocalSubscriptions::isLocal($b),
-                fn ($a, $b) => $b->created_at <=> $a->created_at,
-                fn ($a, $b) => $b->id <=> $a->id,
-            ])
-            ->first();
+        $subscription = LocalSubscriptions::preferred(LocalSubscriptions::live($this));
 
         if (! $subscription) {
             return $empty;

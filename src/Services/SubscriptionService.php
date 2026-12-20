@@ -431,13 +431,56 @@ class SubscriptionService
      */
     public function livePaidSubscription(Model $billable, string $group): ?CashierSubscription
     {
-        return $billable->subscriptions()
-            ->where('type', $group)
-            ->where('stripe_id', 'not like', LocalSubscriptions::ID_LIKE)
-            ->whereIn('stripe_status', LocalSubscriptions::LIVE_STATUSES)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
-            ->latest('id')
-            ->first();
+        return LocalSubscriptions::preferred(
+            LocalSubscriptions::live($billable, $group)->reject(fn ($s) => LocalSubscriptions::isLocal($s))
+        );
+    }
+
+    /**
+     * The subscription that counts for a plan group: live, a real one before a local demo, then the
+     * newest. The same choice getCapabilities() makes.
+     */
+    public function currentSubscription(Model $billable, string $group = 'default'): ?CashierSubscription
+    {
+        return LocalSubscriptions::preferred(LocalSubscriptions::live($billable, $group));
+    }
+
+    public function currentPlan(Model $billable, string $group = 'default'): ?Plan
+    {
+        $subscription = $this->currentSubscription($billable, $group);
+
+        return $subscription ? $this->planOfSubscription($subscription) : null;
+    }
+
+    /**
+     * Plans the subscription can move to: active, public plans of its group that have a price at the
+     * provider. `upgrades` also holds plans of equal rank (they switch immediately). For a local (demo)
+     * subscription the move goes through checkout, not changePlan().
+     *
+     * @return array{upgrades: Collection<int, Plan>, downgrades: Collection<int, Plan>}
+     */
+    public function availablePlanChanges(CashierSubscription $subscription, string $provider = 'stripe'): array
+    {
+        $current = $this->planOfSubscription($subscription);
+
+        if ($current === null) {
+            return ['upgrades' => new Collection, 'downgrades' => new Collection];
+        }
+
+        $others = Plan::query()
+            ->where('group', $current->group)
+            ->where('is_active', true)
+            ->where('is_private', false)
+            ->whereKeyNot($current->getKey())
+            ->whereHas('providerPrices', fn ($q) => $q->where('provider', $provider)->where('provider_price_id', '!=', ''))
+            ->get()
+            ->sort(fn (Plan $a, Plan $b) => $a->compareTo($b))
+            ->values();
+
+        return [
+            'upgrades' => $others->filter(fn (Plan $p) => $current->compareTo($p) <= 0)->values(),
+            'downgrades' => $others->filter(fn (Plan $p) => $current->compareTo($p) > 0)->values(),
+        ];
     }
 
     /**
@@ -550,7 +593,14 @@ class SubscriptionService
     {
         $price = (string) ($subscription->items->first()?->stripe_price ?? $subscription->stripe_price);
 
-        return $price === '' ? null : PlanProviderPrice::where('provider_price_id', $price)->first()?->plan;
+        if ($price === '') {
+            return null;
+        }
+
+        // Local ($0) subscriptions store `local:{plan code}` instead of a provider price id.
+        return str_starts_with($price, 'local:')
+            ? Plan::where('code', substr($price, 6))->first()
+            : PlanProviderPrice::where('provider_price_id', $price)->first()?->plan;
     }
 
     // -------------------------------------------------------------------------

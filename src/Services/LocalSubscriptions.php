@@ -2,6 +2,7 @@
 
 namespace SubKit\Services;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Cashier\Subscription;
 
@@ -25,6 +26,38 @@ final class LocalSubscriptions
     public static function isLocal(Subscription $subscription): bool
     {
         return str_starts_with((string) $subscription->stripe_id, self::ID_PREFIX);
+    }
+
+    /**
+     * The billable's subscriptions that still give access: a live status and an `ends_at` that is
+     * empty or in the future (a cancellation at period end counts until then). Optionally one group.
+     *
+     * @return Collection<int, Subscription>
+     */
+    public static function live(Model $billable, ?string $group = null): Collection
+    {
+        return $billable->subscriptions()
+            ->whereIn('stripe_status', self::LIVE_STATUSES)
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->when($group !== null, fn ($q) => $q->where('type', $group))
+            ->get();
+    }
+
+    /**
+     * The one subscription that counts out of several: a real (Stripe) one before a local one, then
+     * the newest (created_at, then id). Never row order.
+     *
+     * @param  Collection<int, Subscription>  $subscriptions
+     */
+    public static function preferred(Collection $subscriptions): ?Subscription
+    {
+        return $subscriptions
+            ->sortBy([
+                fn ($a, $b) => self::isLocal($a) <=> self::isLocal($b),
+                fn ($a, $b) => $b->created_at <=> $a->created_at,
+                fn ($a, $b) => $b->id <=> $a->id,
+            ])
+            ->first();
     }
 
     /**
