@@ -28,7 +28,7 @@ trait HasCapabilities
     public function getCapabilities(): array
     {
         return Cache::remember(
-            "subkit.capabilities.{$this->getKey()}",
+            $this->capabilitiesCacheKey(),
             300,
             fn () => $this->resolveCapabilities()
         );
@@ -36,17 +36,34 @@ trait HasCapabilities
 
     public function flushCapabilitiesCache(): void
     {
-        Cache::forget("subkit.capabilities.{$this->getKey()}");
+        Cache::forget($this->capabilitiesCacheKey());
+    }
+
+    /** Includes the model type: User #1 and Team #1 must not share a cache entry. */
+    protected function capabilitiesCacheKey(): string
+    {
+        return 'subkit.capabilities.'.$this->getMorphClass().'.'.$this->getKey();
+    }
+
+    /**
+     * Limits of a billable without a usable subscription (fail-closed): `subkit.free_limits`.
+     * Empty by default, which hosts may read as "no limits"; configure it to restrict.
+     */
+    private function freeCapabilities(): array
+    {
+        return ['limits' => (array) config('subkit.free_limits', [])];
     }
 
     private function resolveCapabilities(): array
     {
-        $empty = ['limits' => []];
+        $empty = $this->freeCapabilities();
 
         // A billable can briefly hold several active subscriptions (a local demo plus a paid one).
         // The real subscription wins over a local one, then the newest; never row order.
         $subscription = $this->subscriptions()
-            ->where('stripe_status', 'active')
+            ->whereIn('stripe_status', ['active', 'trialing', 'past_due'])
+            // A subscription cancelled at period end still counts until `ends_at` passes.
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->get()
             ->sortBy([
                 fn ($a, $b) => LocalSubscriptions::isLocal($a) <=> LocalSubscriptions::isLocal($b),

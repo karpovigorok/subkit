@@ -77,7 +77,9 @@ if ($user->locations()->count() >= $max) {
 
 `getCapabilities()` resolves the user's active subscription → matches it to a SubKit plan → returns all limits with their types cast. Results are cached for 5 minutes.
 
-If the user has no active subscription, `getCapabilities()` returns `['limits' => []]` without throwing.
+Subscriptions in status `active`, `trialing` or `past_due` count (a subscription with a past `ends_at` does not). If there is none, or its plan is unknown, `getCapabilities()` returns the limits from `subkit.free_limits` (default `[]`, so `['limits' => []]`) without throwing. Set `free_limits` to restrict such billables instead of treating the empty result as "unlimited".
+
+The cache key contains the model type (`subkit.capabilities.{morph class}.{id}`), so a `User` and a `Team` with the same id do not share an entry.
 
 #### Flushing the cache manually
 

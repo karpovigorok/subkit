@@ -77,6 +77,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Free Limits (fail-closed capabilities)
+    |--------------------------------------------------------------------------
+    |
+    | Limits returned by getCapabilities() for a billable with no usable
+    | subscription (none active / trialing / past_due, or its plan is unknown).
+    | Example: ['max_locations' => 1, 'can_export' => false]. Left empty, the
+    | result is `['limits' => []]`, which a host may treat as "no limits".
+    |
+    */
+
+    'free_limits' => [],
+
+    /*
+    |--------------------------------------------------------------------------
     | End Local Plans On Paid Subscription
     |--------------------------------------------------------------------------
     |
