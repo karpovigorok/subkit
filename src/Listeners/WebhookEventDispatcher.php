@@ -13,6 +13,7 @@ use SubKit\Events\SubscriptionCancelScheduled;
 use SubKit\Events\SubscriptionCreated;
 use SubKit\Events\SubscriptionPastDue;
 use SubKit\Events\SubscriptionPaused;
+use SubKit\Events\SubscriptionPaymentMethodChanged;
 use SubKit\Events\SubscriptionResumed;
 use SubKit\Events\SubscriptionTrialStarted;
 use SubKit\Events\TopUpPurchased;
@@ -117,6 +118,12 @@ class WebhookEventDispatcher
                 'paused' => SubscriptionPaused::dispatch($user, $subscription, $payload),
                 default => null,
             };
+        }
+
+        // Card set after creation (Checkout) or replaced (billing portal): no status change involved
+        if (array_key_exists('default_payment_method', $previous)
+            && ($current['default_payment_method'] ?? null) !== $previous['default_payment_method']) {
+            SubscriptionPaymentMethodChanged::dispatch($user, $subscription, $payload);
         }
 
         // cancel_at_period_end transition

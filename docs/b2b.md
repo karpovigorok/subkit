@@ -77,5 +77,5 @@ SubKit::resolveBillableUsing(
 
 Your middleware must still reject requests you do not want to serve. SubKit asks only "which billable?", not "is this token valid?".
 
-`<x-subkit::manage-subscriptions>` uses this resolver (and the `view` ability of your rule) too, so it needs no prop. The other Blade components take their billable from props (`user-id`, `company-id`), so pass it there.
+`<x-subkit::manage-subscriptions>` uses this resolver (and the `view` ability of your rule) too, so it needs no prop; pass `company-id` to name the billable explicitly instead. `<x-subkit::personal-offers>` and `<x-subkit::pricing-table>` do not use it: they take their billable from props (`user-id`, `company-id`), so pass it there.
 

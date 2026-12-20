@@ -44,9 +44,12 @@ class ManageSubscriptionsBillableTest extends TestCase
         request()->setUserResolver(fn () => $user);
     }
 
-    private function widget(): string
+    private function widget(?string $companyId = null): string
     {
-        return Blade::render('<x-subkit::manage-subscriptions />');
+        return Blade::render(
+            '<x-subkit::manage-subscriptions :company-id="$companyId" />',
+            ['companyId' => $companyId],
+        );
     }
 
     public function test_without_a_resolver_it_lists_the_authenticated_users_own_subscriptions(): void
@@ -106,6 +109,67 @@ class ManageSubscriptionsBillableTest extends TestCase
         $this->signIn(User::factory()->create());
 
         $this->assertStringNotContainsString('5555', $this->widget());
+    }
+
+    public function test_company_id_lists_that_companys_subscriptions_without_a_resolver(): void
+    {
+        $actor = User::factory()->create();
+        $team = $this->billableWithSubscription('7777');
+        SubKit::authorizeBillableUsing(fn () => true);
+        $this->signIn($actor);
+
+        $this->assertStringContainsString('7777', $this->widget((string) $team->id));
+    }
+
+    public function test_company_id_asks_the_rule_for_the_view_ability(): void
+    {
+        $actor = User::factory()->create();
+        $team = $this->billableWithSubscription('7778');
+        $asked = [];
+        SubKit::authorizeBillableUsing(function (Authenticatable $user, Model $billable, string $ability) use (&$asked) {
+            $asked[] = $ability;
+
+            return true;
+        });
+        $this->signIn($actor);
+
+        $this->widget((string) $team->id);
+
+        $this->assertSame(['view'], $asked);
+    }
+
+    public function test_company_id_shows_nothing_when_the_rule_denies_or_there_is_no_rule(): void
+    {
+        $actor = User::factory()->create();
+        $team = $this->billableWithSubscription('8888');
+        $this->signIn($actor);
+
+        $this->assertStringNotContainsString('8888', $this->widget((string) $team->id));
+
+        SubKit::authorizeBillableUsing(fn () => false);
+        $this->assertStringNotContainsString('8888', $this->widget((string) $team->id));
+    }
+
+    public function test_company_id_naming_a_missing_billable_shows_nothing(): void
+    {
+        $this->signIn($this->billableWithSubscription('9999'));
+
+        $this->assertStringNotContainsString('9999', $this->widget('999999'));
+    }
+
+    public function test_company_id_takes_precedence_over_the_resolver(): void
+    {
+        $actor = User::factory()->create();
+        $resolved = $this->billableWithSubscription('1212');
+        $named = $this->billableWithSubscription('3434');
+        SubKit::resolveBillableUsing(fn () => $resolved);
+        SubKit::authorizeBillableUsing(fn () => true);
+        $this->signIn($actor);
+
+        $html = $this->widget((string) $named->id);
+
+        $this->assertStringContainsString('3434', $html);
+        $this->assertStringNotContainsString('1212', $html);
     }
 
     public function test_a_guest_sees_no_subscriptions(): void

@@ -12,6 +12,7 @@ use SubKit\Events\SubscriptionCancelScheduled;
 use SubKit\Events\SubscriptionCreated;
 use SubKit\Events\SubscriptionPastDue;
 use SubKit\Events\SubscriptionPaused;
+use SubKit\Events\SubscriptionPaymentMethodChanged;
 use SubKit\Events\SubscriptionResumed;
 use SubKit\Events\SubscriptionTrialStarted;
 use SubKit\Listeners\WebhookEventDispatcher;
@@ -182,6 +183,37 @@ class WebhookEventDispatcherTest extends TestCase
         Event::assertDispatched(SubscriptionCancelScheduled::class, fn ($e) => $e->user->id === $user->id);
     }
 
+    public function test_payment_method_changed_fires_when_default_payment_method_changes_without_status_change(): void
+    {
+        Event::fake();
+        $user = $this->createUser();
+        $this->createSubscription($user);
+
+        $this->dispatch(
+            'customer.subscription.updated',
+            ['status' => 'active', 'default_payment_method' => 'pm_new'],
+            ['default_payment_method' => null],
+        );
+
+        Event::assertDispatched(SubscriptionPaymentMethodChanged::class, fn ($e) => $e->user->id === $user->id);
+        Event::assertNotDispatched(SubscriptionActivated::class);
+    }
+
+    public function test_payment_method_changed_does_not_fire_for_other_updates(): void
+    {
+        Event::fake();
+        $user = $this->createUser();
+        $this->createSubscription($user);
+
+        $this->dispatch(
+            'customer.subscription.updated',
+            ['status' => 'active', 'default_payment_method' => 'pm_1', 'cancel_at_period_end' => true],
+            ['cancel_at_period_end' => false],
+        );
+
+        Event::assertNotDispatched(SubscriptionPaymentMethodChanged::class);
+    }
+
     public function test_resumed_fires_when_cancel_at_period_end_becomes_false(): void
     {
         Event::fake();
@@ -274,6 +306,7 @@ class WebhookEventDispatcherTest extends TestCase
             SubscriptionResumed::class,
             SubscriptionPastDue::class,
             SubscriptionPaused::class,
+            SubscriptionPaymentMethodChanged::class,
         ];
     }
 

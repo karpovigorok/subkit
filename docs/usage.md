@@ -57,7 +57,7 @@ Drop the manage component into your dashboard or account page:
 
 This renders the user's active subscriptions: plan name, status badge, trial/renewal dates, and action buttons (Cancel, Resume, Manage Billing). Renders nothing if the user has no subscriptions.
 
-The component lists the subscriptions of the same billable the Cancel / Resume / Manage Billing actions act for: the one returned by `SubKit::resolveBillableUsing()` (for example the current team), otherwise the authenticated user. If you registered `SubKit::authorizeBillableUsing()`, it is asked for the `view` ability; a user it does not allow sees nothing. See [B2B usage](b2b.md).
+With `company-id` it lists that company's subscriptions (no resolver needed; register `authorizeBillableUsing()` to say who may see them, see [B2B usage](b2b.md)). Without it, the component lists the subscriptions of the same billable the Cancel / Resume / Manage Billing actions act for: the one returned by `SubKit::resolveBillableUsing()` (for example the current team), otherwise the authenticated user. If you registered `SubKit::authorizeBillableUsing()`, it is asked for the `view` ability; a user it does not allow sees nothing. See [B2B usage](b2b.md).
 
 ### All manage-subscriptions props
 
@@ -66,6 +66,7 @@ The component lists the subscriptions of the same billable the Cancel / Resume /
 | `theme` | `string\|null` | `'default'` | UI theme. |
 | `return-url` | `string` | `''` | URL to return to from the Stripe billing portal. |
 | `guest-redirect-url` | `string\|null` | `null` | Where guests are sent. Renders a redirect link instead of the subscription UI. |
+| `company-id` | `string\|null` | `null` | List the subscriptions of this company / team instead of the user's own. Only shown if your `authorizeBillableUsing()` rule allows the `view` ability; without a rule, or if it denies, the widget is empty. |
 
 ## Check subscription access
 

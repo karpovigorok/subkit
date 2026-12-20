@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use SubKit\Events\SubscriptionActivated;
 use SubKit\Events\SubscriptionCreated;
+use SubKit\Events\SubscriptionPaymentMethodChanged;
 use SubKit\Services\LocalSubscriptions;
 use SubKit\Services\StripePaymentMethods;
 
@@ -19,7 +20,7 @@ class SyncPaymentMethodFromSubscription
 {
     public function __construct(private readonly StripePaymentMethods $paymentMethods) {}
 
-    public function handle(SubscriptionCreated|SubscriptionActivated $event): void
+    public function handle(SubscriptionCreated|SubscriptionActivated|SubscriptionPaymentMethodChanged $event): void
     {
         if (! config('subkit.sync_payment_method_from_subscription', true)) {
             return;

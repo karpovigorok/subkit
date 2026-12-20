@@ -8,6 +8,7 @@ use Mockery\MockInterface;
 use Stripe\PaymentMethod;
 use SubKit\Events\SubscriptionActivated;
 use SubKit\Events\SubscriptionCreated;
+use SubKit\Events\SubscriptionPaymentMethodChanged;
 use SubKit\Services\StripePaymentMethods;
 use Tests\TestCase;
 
@@ -66,6 +67,18 @@ class SyncPaymentMethodFromSubscriptionTest extends TestCase
 
         $this->assertSame('mastercard', $billable->fresh()->pm_type);
         $this->assertSame('4444', $billable->fresh()->pm_last_four);
+    }
+
+    public function test_replaced_card_updates_the_stored_one(): void
+    {
+        $billable = $this->billable();
+        $billable->forceFill(['pm_type' => 'visa', 'pm_last_four' => '4242'])->save();
+        $this->stripeReturns($this->card('amex', '0005'));
+
+        SubscriptionPaymentMethodChanged::dispatch($billable, $this->subscription($billable), $this->payload('pm_2'));
+
+        $this->assertSame('amex', $billable->fresh()->pm_type);
+        $this->assertSame('0005', $billable->fresh()->pm_last_four);
     }
 
     public function test_non_card_method_stores_its_type(): void

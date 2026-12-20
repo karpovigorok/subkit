@@ -25,6 +25,7 @@ class ManageSubscriptions extends BaseSubscriptionComponent
         ?string $theme = null,
         public readonly string $returnUrl = '',
         public readonly ?string $guestRedirectUrl = null,
+        public readonly ?string $companyId = null,
     ) {
         parent::__construct($theme ?? 'default');
 
@@ -43,9 +44,10 @@ class ManageSubscriptions extends BaseSubscriptionComponent
     }
 
     /**
-     * The billable whose subscriptions are listed: the same one the cancel / resume / portal actions
-     * act for (resolveBillableUsing(), else the authenticated user), and only if the host's
-     * authorizeBillableUsing() rule lets the user `view` it. Null for guests and for anyone not allowed.
+     * The billable whose subscriptions are listed: the one named by the `company-id` prop, else the one
+     * the cancel / resume / portal actions act for (resolveBillableUsing(), else the authenticated user).
+     * A billable other than the user's own is listed only if the host's authorizeBillableUsing() rule
+     * lets the user `view` it. Null for guests and for anyone not allowed.
      */
     private function resolveBillable(SubscriptionService $service): ?Model
     {
@@ -54,7 +56,7 @@ class ManageSubscriptions extends BaseSubscriptionComponent
         }
 
         try {
-            return $service->resolveBillable(request(), null, SubscriptionService::ABILITY_VIEW);
+            return $service->resolveBillable(request(), $this->companyId, SubscriptionService::ABILITY_VIEW);
         } catch (AuthorizationException) {
             return null;
         }
