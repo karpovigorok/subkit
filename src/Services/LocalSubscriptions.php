@@ -19,6 +19,9 @@ final class LocalSubscriptions
      */
     public const ID_LIKE = 'local_%';
 
+    /** Statuses of a subscription that still gives access (together with an `ends_at` that is empty or in the future). */
+    public const LIVE_STATUSES = ['active', 'trialing', 'past_due'];
+
     public static function isLocal(Subscription $subscription): bool
     {
         return str_starts_with((string) $subscription->stripe_id, self::ID_PREFIX);

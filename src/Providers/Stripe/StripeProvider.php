@@ -2,10 +2,17 @@
 
 namespace SubKit\Providers\Stripe;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Laravel\Cashier\Exceptions\IncompletePayment;
+use Laravel\Cashier\Exceptions\SubscriptionUpdateFailure;
 use Laravel\Cashier\Subscription as CashierSubscription;
+use Stripe\Exception\CardException;
 use SubKit\Contracts\PaymentProviderContract;
+use SubKit\Exceptions\PlanChangeException;
 use SubKit\Models\TopUp;
+use SubKit\Services\PlanChangePreview;
+use SubKit\Services\StripeSchedules;
 
 class StripeProvider implements PaymentProviderContract
 {
@@ -93,6 +100,59 @@ class StripeProvider implements PaymentProviderContract
     public function resumeSubscription(CashierSubscription $subscription): void
     {
         $subscription->resume();
+    }
+
+    public function changePlan(CashierSubscription $subscription, string $newPriceId): void
+    {
+        // A subscription held by a schedule (a pending downgrade) cannot be updated directly.
+        $this->schedules()->release($subscription);
+
+        try {
+            // error_if_incomplete: when the charge fails, Stripe changes nothing.
+            $subscription->errorIfPaymentFails();
+
+            // Inside a trial nothing is owed yet; otherwise invoice the prorated difference now.
+            $subscription->onTrial()
+                ? $subscription->noProrate()->swap($newPriceId)
+                : $subscription->alwaysInvoice()->swap($newPriceId);
+        } catch (IncompletePayment|CardException|SubscriptionUpdateFailure $e) {
+            throw PlanChangeException::paymentFailed($e);
+        }
+    }
+
+    public function schedulePlanChange(CashierSubscription $subscription, string $newPriceId): CarbonInterface
+    {
+        return $this->schedules()->scheduleChange($subscription, $newPriceId);
+    }
+
+    public function cancelScheduledPlanChange(CashierSubscription $subscription): void
+    {
+        $this->schedules()->release($subscription);
+    }
+
+    public function previewPlanChange(CashierSubscription $subscription, string $newPriceId, bool $immediately): PlanChangePreview
+    {
+        if (! $immediately) {
+            return new PlanChangePreview(0, strtolower((string) $subscription->asStripeSubscription()->currency), $this->schedules()->periodEnd($subscription), false);
+        }
+
+        $invoice = $subscription->onTrial()
+            ? $subscription->noProrate()->previewInvoice($newPriceId)
+            : $subscription->previewInvoice($newPriceId);
+
+        // The preview is the next invoice: only its proration lines are charged at the switch.
+        $due = 0;
+        foreach ($invoice?->asStripeInvoice()->lines->data ?? [] as $line) {
+            $isProration = data_get($line, 'proration') ?? data_get($line, 'parent.subscription_item_details.proration') ?? false;
+            $due += $isProration ? (int) $line->amount : 0;
+        }
+
+        return new PlanChangePreview(max(0, $due), strtolower((string) ($invoice?->asStripeInvoice()->currency ?? '')), now());
+    }
+
+    private function schedules(): StripeSchedules
+    {
+        return app(StripeSchedules::class);
     }
 
     public function createBillingPortalSession(Model $user, string $returnUrl): string

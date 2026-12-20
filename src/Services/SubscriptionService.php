@@ -14,8 +14,11 @@ use Laravel\Cashier\Subscription as CashierSubscription;
 use RuntimeException;
 use SubKit\Checkout\CheckoutContext;
 use SubKit\Checkout\CheckoutOptions;
+use SubKit\Exceptions\PlanChangeException;
+use SubKit\Exceptions\PlanChangeRequiredException;
 use SubKit\Models\CheckoutResult;
 use SubKit\Models\Plan;
+use SubKit\Models\PlanProviderPrice;
 use SubKit\Models\TopUp;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -33,6 +36,8 @@ class SubscriptionService
     public const ABILITY_RESUME = 'resume';
 
     public const ABILITY_PORTAL = 'portal';
+
+    public const ABILITY_CHANGE_PLAN = 'change_plan';
 
     /** @var (Closure(CheckoutContext): mixed)|null */
     private ?Closure $checkoutHook = null;
@@ -242,6 +247,12 @@ class SubscriptionService
 
         $user = $this->user($userId ?? throw new RuntimeException('A user is required for checkout.'));
 
+        // A second paid subscription in the same group would be charged in parallel: switch plans instead.
+        $live = $this->livePaidSubscription($user, $plan->group);
+        if ($live !== null) {
+            throw new PlanChangeRequiredException($live, $plan->code);
+        }
+
         if ($plan->price === null || $plan->price === 0) {
             $this->subscribeDirectly($user, $providerPrice?->provider_price_id, $plan->code, $plan->group);
 
@@ -408,6 +419,120 @@ class SubscriptionService
         $this->registry
             ->resolve('stripe')
             ->resumeSubscription($sub);
+    }
+
+    // -------------------------------------------------------------------------
+    // Plan changes
+    // -------------------------------------------------------------------------
+
+    /**
+     * The billable's live paid (non-local) subscription of a plan group, if any.
+     */
+    public function livePaidSubscription(Model $billable, string $group): ?CashierSubscription
+    {
+        return $billable->subscriptions()
+            ->where('type', $group)
+            ->where('stripe_id', 'not like', LocalSubscriptions::ID_LIKE)
+            ->whereIn('stripe_status', LocalSubscriptions::LIVE_STATUSES)
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Move a paid subscription to another plan of the same group instead of starting a second one.
+     *
+     * Upgrade (the new plan ranks above, see Plan::compareTo()): effective now, the difference is
+     * prorated and invoiced at once; if the payment fails nothing changes. Downgrade: effective at the
+     * end of the paid period, with no refund or proration. A plan of equal rank switches immediately.
+     * Choosing the current plan again cancels a scheduled downgrade. A cancellation scheduled for the
+     * end of the period is lifted by choosing a plan.
+     *
+     * Who may call this is the caller's decision: check ABILITY_CHANGE_PLAN first (the HTTP layer does).
+     *
+     * @throws PlanChangeException when the change cannot be made (see its constructors).
+     */
+    public function changePlan(CashierSubscription $subscription, string $planCode, string $provider = 'stripe'): PlanChangeResult
+    {
+        [$current, $new, $priceId, $direction] = $this->resolvePlanChange($subscription, $planCode, $provider);
+        $adapter = $this->registry->resolve($provider);
+
+        if ($current->is($new)) {
+            $adapter->cancelScheduledPlanChange($subscription);
+
+            return new PlanChangeResult(PlanChangeResult::UNCHANGED, $new);
+        }
+
+        if ($direction === PlanChangeResult::DOWNGRADE) {
+            if ($subscription->onGracePeriod()) {
+                $adapter->resumeSubscription($subscription);
+            }
+
+            $effectiveAt = $adapter->schedulePlanChange($subscription, $priceId);
+
+            return new PlanChangeResult(PlanChangeResult::SCHEDULED, $new, $direction, $effectiveAt);
+        }
+
+        $adapter->changePlan($subscription, $priceId);
+
+        $owner = $subscription->owner;
+        if ($owner !== null && method_exists($owner, 'flushCapabilitiesCache')) {
+            $owner->flushCapabilitiesCache();
+        }
+
+        return new PlanChangeResult(PlanChangeResult::CHANGED, $new, $direction, now());
+    }
+
+    /**
+     * What changePlan() would charge, and when the new plan starts. Changes nothing.
+     *
+     * @throws PlanChangeException
+     */
+    public function previewPlanChange(CashierSubscription $subscription, string $planCode, string $provider = 'stripe'): PlanChangePreview
+    {
+        [, , $priceId, $direction] = $this->resolvePlanChange($subscription, $planCode, $provider);
+
+        return $this->registry->resolve($provider)->previewPlanChange(
+            $subscription, $priceId, $direction === PlanChangeResult::UPGRADE
+        );
+    }
+
+    /**
+     * Validate a plan change and work out its direction.
+     *
+     * @return array{0: Plan, 1: Plan, 2: string, 3: string} current plan, new plan, provider price id, direction
+     *
+     * @throws PlanChangeException
+     */
+    private function resolvePlanChange(CashierSubscription $subscription, string $planCode, string $provider): array
+    {
+        if (LocalSubscriptions::isLocal($subscription)) {
+            throw PlanChangeException::needsCheckout();
+        }
+
+        $new = Plan::where('code', $planCode)->where('is_active', true)->first()
+            ?? throw PlanChangeException::unavailablePlan($planCode);
+
+        $current = $this->planOfSubscription($subscription)
+            ?? throw PlanChangeException::unknownCurrentPlan();
+
+        if ($new->group !== $current->group || $new->group !== $subscription->type) {
+            throw PlanChangeException::differentGroup($planCode);
+        }
+
+        $priceId = $new->providerPrice($provider)?->provider_price_id
+            ?? throw PlanChangeException::noProviderPrice($planCode, $provider);
+
+        $direction = $current->compareTo($new) > 0 ? PlanChangeResult::DOWNGRADE : PlanChangeResult::UPGRADE;
+
+        return [$current, $new, $priceId, $direction];
+    }
+
+    private function planOfSubscription(CashierSubscription $subscription): ?Plan
+    {
+        $price = (string) ($subscription->items->first()?->stripe_price ?? $subscription->stripe_price);
+
+        return $price === '' ? null : PlanProviderPrice::where('provider_price_id', $price)->first()?->plan;
     }
 
     // -------------------------------------------------------------------------

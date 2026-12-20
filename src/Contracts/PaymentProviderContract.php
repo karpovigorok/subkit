@@ -2,9 +2,12 @@
 
 namespace SubKit\Contracts;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Cashier\Subscription as CashierSubscription;
+use SubKit\Exceptions\PlanChangeException;
 use SubKit\Models\TopUp;
+use SubKit\Services\PlanChangePreview;
 
 interface PaymentProviderContract
 {
@@ -61,6 +64,30 @@ interface PaymentProviderContract
      * Resume this specific subscription, which is on a grace period (scheduled to cancel at period end).
      */
     public function resumeSubscription(CashierSubscription $subscription): void;
+
+    /**
+     * Switch the subscription to another price right now, prorating and invoicing the difference.
+     * The plan must stay unchanged when the payment fails.
+     *
+     * @throws PlanChangeException when the payment fails.
+     */
+    public function changePlan(CashierSubscription $subscription, string $newPriceId): void;
+
+    /**
+     * Keep the current price until the end of the paid period, then switch to $newPriceId with no
+     * charge or refund. Replaces a change scheduled earlier. Returns when the new price starts.
+     */
+    public function schedulePlanChange(CashierSubscription $subscription, string $newPriceId): CarbonInterface;
+
+    /**
+     * Drop a change scheduled by schedulePlanChange(); a no-op when none is pending.
+     */
+    public function cancelScheduledPlanChange(CashierSubscription $subscription): void;
+
+    /**
+     * What switching to $newPriceId would cost: right now ($immediately) or at the end of the period.
+     */
+    public function previewPlanChange(CashierSubscription $subscription, string $newPriceId, bool $immediately): PlanChangePreview;
 
     /**
      * Create a billing portal session and return its URL.
