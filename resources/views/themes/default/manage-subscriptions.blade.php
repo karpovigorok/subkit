@@ -59,7 +59,7 @@
                             <form action="{{ route('subkit.manage.change-plan', $subscription->id) }}" method="POST" class="inline">
                                 @csrf
                                 <input type="hidden" name="plan_code" value="{{ $plan->code }}">
-                                <button type="submit" class="font-medium underline text-indigo-600 hover:text-indigo-500">{{ __('subkit::messages.plan_change.keep_current') }}</button>
+                                <button type="submit" class="cursor-pointer font-medium underline text-indigo-600 hover:text-indigo-500">{{ __('subkit::messages.plan_change.keep_current') }}</button>
                             </form>
                         </p>
                     @endif

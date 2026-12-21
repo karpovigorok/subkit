@@ -64,6 +64,25 @@ class StripeProviderPlanChangeTest extends TestCase
         (new StripeProvider)->changePlan($sub, 'price_pro');
     }
 
+    public function test_cancelling_releases_a_schedule_first_because_stripe_refuses_to_cancel_under_one(): void
+    {
+        foreach ([false, true] as $immediately) {
+            $order = [];
+            $sub = Mockery::mock(CashierSubscription::class);
+            $schedules = $this->schedulesMock();
+            $schedules->shouldReceive('release')->once()->with($sub)->andReturnUsing(function () use (&$order) {
+                $order[] = 'release';
+            });
+            $sub->shouldReceive($immediately ? 'cancelNow' : 'cancel')->once()->andReturnUsing(function () use (&$order) {
+                $order[] = 'cancel';
+            });
+
+            (new StripeProvider)->cancelSubscription($sub, $immediately);
+
+            $this->assertSame(['release', 'cancel'], $order);
+        }
+    }
+
     public function test_scheduling_and_cancelling_go_through_the_schedules_seam(): void
     {
         $sub = Mockery::mock(CashierSubscription::class);

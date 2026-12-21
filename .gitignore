@@ -29,5 +29,4 @@ phpunit.xml
 phpstan.neon
 testbench.yaml
 /coverage
-/project
 .DS_Store

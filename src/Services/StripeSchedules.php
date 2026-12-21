@@ -5,6 +5,8 @@ namespace SubKit\Services;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Laravel\Cashier\Subscription as CashierSubscription;
+use Stripe\Exception\InvalidRequestException;
+use Throwable;
 
 /**
  * Thin seam over Stripe Subscription Schedules (Cashier has no API for them), so the plan-change
@@ -25,27 +27,60 @@ class StripeSchedules
         $item = $subscription->asStripeSubscription()->items->data[0];
         $quantity = $item->quantity ?? 1;
 
+        $price = $stripe->prices->retrieve($newPriceId);
+        $interval = $price->recurring->interval ?? 'month';
+        $count = (int) ($price->recurring->interval_count ?? 1);
+
         $schedule = $stripe->subscriptionSchedules->create(['from_subscription' => $subscription->stripe_id]);
         $current = $schedule->phases[0];
 
-        $stripe->subscriptionSchedules->update($schedule->id, [
+        try {
+            $this->setPhases($stripe, $schedule->id, $item->price->id, $quantity, $current, $newPriceId, $interval, $count);
+        } catch (Throwable $e) {
+            // Do not leave the subscription held by a one-phase schedule nobody asked for.
+            try {
+                $stripe->subscriptionSchedules->release($schedule->id);
+            } catch (Throwable) {
+            }
+
+            throw $e;
+        }
+
+        return Carbon::createFromTimestamp($current->end_date);
+    }
+
+    /**
+     * Current price until the end of the paid period, then the new price for one billing period
+     * (after which the schedule releases the subscription). Stripe API versions since 2026 describe the
+     * length of a phase as `duration`; older ones take `iterations`, so fall back when `duration` is unknown.
+     */
+    private function setPhases(object $stripe, string $scheduleId, string $currentPrice, int $quantity, object $current, string $newPriceId, string $interval, int $count): void
+    {
+        $payload = fn (array $length) => [
             'end_behavior' => 'release',
             'metadata' => ['subkit_pending_price' => $newPriceId],
             'phases' => [
                 [
-                    'items' => [['price' => $item->price->id, 'quantity' => $quantity]],
+                    'items' => [['price' => $currentPrice, 'quantity' => $quantity]],
                     'start_date' => $current->start_date,
                     'end_date' => $current->end_date,
                 ],
                 [
                     'items' => [['price' => $newPriceId, 'quantity' => $quantity]],
-                    'iterations' => 1,
                     'proration_behavior' => 'none',
-                ],
+                ] + $length,
             ],
-        ]);
+        ];
 
-        return Carbon::createFromTimestamp($current->end_date);
+        try {
+            $stripe->subscriptionSchedules->update($scheduleId, $payload(['duration' => ['interval' => $interval, 'interval_count' => $count]]));
+        } catch (InvalidRequestException $e) {
+            if (! str_contains($e->getMessage(), 'duration')) {
+                throw $e;
+            }
+
+            $stripe->subscriptionSchedules->update($scheduleId, $payload(['iterations' => 1]));
+        }
     }
 
     /** Drop the pending change (if any); the subscription then continues on its current price. */

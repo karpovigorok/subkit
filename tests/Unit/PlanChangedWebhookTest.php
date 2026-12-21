@@ -199,6 +199,33 @@ class PlanChangedWebhookTest extends TestCase
         }
     }
 
+    public function test_the_release_of_a_replaced_schedule_does_not_clear_the_new_downgrade(): void
+    {
+        $starter = $this->plan('starter', 1000, 1);
+        $user = User::factory()->create(['stripe_id' => self::CUSTOMER]);
+        $sub = $this->subscription($user, 'price_pro');
+        $pending = ScheduledPlanChange::create(['subscription_id' => $sub->id, 'plan_id' => $starter->id]);
+        $savedAt = $pending->updated_at->getTimestamp();
+
+        // Released while the new downgrade was being saved: the same second, or just before
+        foreach ([$savedAt, $savedAt - 3] as $created) {
+            Event::dispatch(new WebhookReceived([
+                'type' => 'subscription_schedule.released', 'created' => $created,
+                'data' => ['object' => ['released_subscription' => self::STRIPE_SUB, 'customer' => self::CUSTOMER]],
+            ]));
+
+            $this->assertSame(1, ScheduledPlanChange::count(), 'created='.$created);
+        }
+
+        // Released later (for example in the dashboard): the downgrade is gone
+        Event::dispatch(new WebhookReceived([
+            'type' => 'subscription_schedule.released', 'created' => $savedAt + 5,
+            'data' => ['object' => ['released_subscription' => self::STRIPE_SUB, 'customer' => self::CUSTOMER]],
+        ]));
+
+        $this->assertSame(0, ScheduledPlanChange::count());
+    }
+
     public function test_an_ended_schedule_clears_the_pending_downgrade(): void
     {
         $starter = $this->plan('starter', 1000, 1);

@@ -94,6 +94,10 @@ class StripeProvider implements PaymentProviderContract
 
     public function cancelSubscription(CashierSubscription $subscription, bool $immediately = false): void
     {
+        // A subscription held by a schedule (a pending downgrade, or the month after one) refuses to
+        // change its cancellation: release the schedule first. A waiting downgrade is moot once cancelled.
+        $this->schedules()->release($subscription);
+
         $immediately ? $subscription->cancelNow() : $subscription->cancel();
     }
 

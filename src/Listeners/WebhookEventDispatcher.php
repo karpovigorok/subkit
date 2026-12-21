@@ -122,9 +122,23 @@ class WebhookEventDispatcher
 
         $subscription = CashierSubscription::where('stripe_id', $stripeSubscriptionId)->first();
 
-        if ($subscription) {
-            ScheduledPlanChange::where('subscription_id', $subscription->id)->delete();
+        $pending = $subscription
+            ? ScheduledPlanChange::where('subscription_id', $subscription->id)->first()
+            : null;
+
+        if ($pending === null) {
+            return;
         }
+
+        // Replacing a downgrade releases the old schedule first, and Stripe may deliver that
+        // "released" event after the new downgrade was saved. An event older than the stored
+        // downgrade is about the schedule it replaced, not about this one.
+        $eventAt = $payload['created'] ?? null;
+        if ($eventAt !== null && $pending->updated_at !== null && (int) $eventAt <= $pending->updated_at->getTimestamp()) {
+            return;
+        }
+
+        $pending->delete();
     }
 
     private function handleCreated(Model $user, ?CashierSubscription $subscription, array $payload): void

@@ -26,7 +26,7 @@
                   onsubmit="return confirm(@js($confirm))">
                 @csrf
                 <input type="hidden" name="plan_code" value="{{ $plan->code }}">
-                <button type="submit" class="{{ $buttonClass }}">
+                <button type="submit" class="cursor-pointer {{ $buttonClass }}">
                     {{ $state === 'upgrade' ? __('subkit::messages.plan_change.upgrade') : __('subkit::messages.plan_change.downgrade') }}
                 </button>
             </form>
