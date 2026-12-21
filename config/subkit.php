@@ -105,6 +105,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | End Superseded Paid Subscriptions
+    |--------------------------------------------------------------------------
+    |
+    | A safety net for "one live subscription per plan group". When a new real
+    | subscription is created and the billable already has another live paid
+    | one in the same group (two open checkouts, an old checkout link), the
+    | older one is cancelled at the provider immediately, with no refund.
+    | Switching plans on purpose goes through SubKit::changePlan() instead.
+    | A subscription already set to cancel at period end is left alone.
+    |
+    */
+
+    'end_superseded_paid_subscriptions' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Sync Payment Method From Subscription
     |--------------------------------------------------------------------------
     |

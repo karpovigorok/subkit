@@ -60,12 +60,18 @@ final class LocalSubscriptions
             ->first();
     }
 
+    /** End one local subscription (database only; there is nothing at the provider). */
+    public static function end(Subscription $subscription): void
+    {
+        $subscription->forceFill(['stripe_status' => 'canceled', 'ends_at' => now()])->save();
+    }
+
     /**
-     * End every active local subscription of the billable and flush its capabilities cache.
+     * End every active local subscription of the billable (of one group, when given) and flush its capabilities cache.
      *
      * @return int number of subscriptions ended
      */
-    public static function endAllFor(Model $billable): int
+    public static function endAllFor(Model $billable, ?string $group = null): int
     {
         $ended = 0;
 
@@ -73,9 +79,10 @@ final class LocalSubscriptions
             ->where('stripe_id', 'like', self::ID_LIKE)
             ->where('stripe_status', 'active')
             ->whereNull('ends_at')
+            ->when($group !== null, fn ($q) => $q->where('type', $group))
             ->get()
             ->each(function (Subscription $subscription) use (&$ended): void {
-                $subscription->forceFill(['stripe_status' => 'canceled', 'ends_at' => now()])->save();
+                self::end($subscription);
                 $ended++;
             });
 
