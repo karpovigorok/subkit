@@ -2,7 +2,9 @@
 
 Notes for upgrading between SubKit versions. See [CHANGELOG.md](../CHANGELOG.md) for the full list of changes.
 
-## Next release (unreleased)
+## v4.0.0-beta.1
+
+This is a pre-release of 4.0.0. The final 4.0.0 may still change the provider contract (see ADR-004: a provider-neutral subscription record and capability interfaces), so pin the beta explicitly (`composer require karpovigorok/subkit:4.0.0-beta.1`) and read this section again at 4.0.0.
 
 - **New migrations**: `group` and `tier` columns on `subkit_plans`, and the `subkit_scheduled_plan_changes` table. Re-publish and run them:
 
