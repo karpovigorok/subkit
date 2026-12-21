@@ -40,6 +40,7 @@ The rule also receives the ability being exercised as a third argument, so one t
 | `cancel` | Cancel a subscription |
 | `resume` | Resume a subscription |
 | `portal` | Open the billing portal |
+| `change_plan` | Change plan (upgrade now, downgrade at period end, keep the current plan) |
 
 ```php
 SubKit::authorizeBillableUsing(function (Authenticatable $user, Model $team, string $ability) {

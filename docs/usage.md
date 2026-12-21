@@ -55,7 +55,7 @@ Drop the manage component into your dashboard or account page:
 />
 ```
 
-This renders the user's active subscriptions: plan name, status badge, trial/renewal dates, and action buttons (Cancel, Resume, Manage Billing). Renders nothing if the user has no subscriptions.
+This renders one current subscription per plan group: plan name, status badge, trial/renewal dates, a waiting downgrade with a "Keep current plan" button, and action buttons (Cancel, Resume, Manage Billing). Cancelled and ended subscriptions are hidden unless you pass `show-history`. Renders nothing if the user has no subscriptions. See [Changing plans](plan-changes.md).
 
 With `company-id` it lists that company's subscriptions (no resolver needed; register `authorizeBillableUsing()` to say who may see them, see [B2B usage](b2b.md)). Without it, the component lists the subscriptions of the same billable the Cancel / Resume / Manage Billing actions act for: the one returned by `SubKit::resolveBillableUsing()` (for example the current team), otherwise the authenticated user. If you registered `SubKit::authorizeBillableUsing()`, it is asked for the `view` ability; a user it does not allow sees nothing. See [B2B usage](b2b.md).
 
@@ -66,6 +66,7 @@ With `company-id` it lists that company's subscriptions (no resolver needed; reg
 | `theme` | `string\|null` | `'default'` | UI theme. |
 | `return-url` | `string` | `''` | URL to return to from the Stripe billing portal. |
 | `guest-redirect-url` | `string\|null` | `null` | Where guests are sent. Renders a redirect link instead of the subscription UI. |
+| `show-history` | `bool` | `false` | Also list cancelled, ended and superseded subscriptions. |
 | `company-id` | `string\|null` | `null` | List the subscriptions of this company / team instead of the user's own. Only shown if your `authorizeBillableUsing()` rule allows the `view` ability; without a rule, or if it denies, the widget is empty. |
 
 ## Check subscription access
@@ -78,7 +79,7 @@ if (SubKit::hasAccess((string) auth()->id())) {
 }
 ```
 
-`hasAccess()` returns `true` for `active` and `trialing` states.
+`hasAccess()` returns `true` for `active` and `trialing` states. It and `activeForUser()` look at the `default` group only.
 
 ## Get subscriptions for a user
 
@@ -87,6 +88,16 @@ $subscriptions = SubKit::forUser((string) auth()->id());
 
 $active = SubKit::activeForUser((string) auth()->id()); // returns Cashier Subscription or null
 ```
+
+## Current subscription and plan changes
+
+```php
+$subscription = SubKit::currentSubscription($team);   // live subscription of a group
+$plan = SubKit::currentPlan($team);
+SubKit::changePlan($subscription, 'pro');
+```
+
+See [Changing plans](plan-changes.md).
 
 ## Cancel a subscription
 

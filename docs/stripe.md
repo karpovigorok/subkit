@@ -19,6 +19,7 @@ Events to enable in Stripe:
 - `customer.subscription.created`
 - `customer.subscription.updated`
 - `customer.subscription.deleted`
+- `subscription_schedule.released` and `subscription_schedule.canceled` (clear a waiting downgrade; see [Changing plans](plan-changes.md))
 - `invoice.paid`
 - `invoice.payment_failed`
 - `checkout.session.completed` (required for [Top-ups](top-ups.md))

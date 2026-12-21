@@ -2,6 +2,34 @@
 
 Notes for upgrading between SubKit versions. See [CHANGELOG.md](../CHANGELOG.md) for the full list of changes.
 
+## Next release (unreleased)
+
+- **New migrations**: `group` and `tier` columns on `subkit_plans`, and the `subkit_scheduled_plan_changes` table. Re-publish and run them:
+
+  ```bash
+  php artisan vendor:publish --tag=subkit-migrations
+  php artisan migrate
+  ```
+
+- **Custom payment providers must update their adapter** (breaking). `PaymentProviderContract` changed again; an adapter that is not updated fails with a fatal error when the class loads. Providers that only use the bundled Stripe adapter need no change.
+
+  - `createCheckoutSession()` takes a trailing `string $type = 'default'`: the subscription type, which is the plan's `group`.
+  - New methods: `cancelSubscription(CashierSubscription $subscription, bool $immediately = false)`, `resumeSubscription(CashierSubscription $subscription)`, `changePlan(CashierSubscription $subscription, string $newPriceId)`, `schedulePlanChange(...)` (returns the `CarbonInterface` when it takes effect), `cancelScheduledPlanChange(...)` and `previewPlanChange(CashierSubscription $subscription, string $priceId, bool $immediately): PlanChangePreview`. See [Changing plans](plan-changes.md).
+
+- **Checkout refuses a second subscription in a group.** `SubKit::checkout()` throws `PlanChangeRequiredException` (web: back with an error; API: `409` with `change_plan_url`) when the billable already has a live paid subscription in the plan's group. Point upgrade buttons at `change-plan`; the pricing table and personal offers do this on their own now.
+
+- **Webhooks.** Add `subscription_schedule.released` and `subscription_schedule.canceled` in Stripe (see [Stripe setup](stripe.md)).
+
+- **New ability `change_plan`** for `authorizeBillableUsing()`. A rule that does not match on the ability string treats it like the others; a `match` with a strict `default` already covers it.
+
+- **`cancel()` / `resume()` act on the subscription you pass**, not on `subscription('default')`.
+
+- **Capabilities.** An unknown or missing subscription gives `subkit.free_limits` (default `[]`); `trialing` and `past_due` count; the cache key is `subkit.capabilities.{morph class}.{id}`. A host that builds this key itself must follow the new format.
+
+- **Superseded subscriptions.** A newly created paid subscription now also cancels another live paid subscription of the same group at Stripe, without a refund (`subkit.end_superseded_paid_subscriptions`, default `true`), and a demo plan ends only in its own group. The command `subkit:end-superseded-local-plans` is now `subkit:end-superseded-subscriptions` (old name kept as an alias). Run it with `--dry-run` once to see what existing data it would touch.
+
+- **Card details.** `pm_type` / `pm_last_four` are copied from the subscription's default payment method (`subkit.sync_payment_method_from_subscription`, default `true`).
+
 ## v3.0.0
 
 - **New migrations** (Top-ups, provider-neutral Top-ups). Re-publish and run them:

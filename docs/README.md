@@ -12,7 +12,8 @@ SubKit orchestrates subscriptions on top of Laravel Cashier: Plans, Plan Sets, t
 | Page | Covers |
 |------|--------|
 | [Usage](usage.md) | Pricing table, manage-subscriptions, PHP facade, subscription states |
-| [Plans](plans.md) | Plan Sets, Features (marketing), Limits and `HasCapabilities` (runtime) |
+| [Plans](plans.md) | Plan Sets, groups and tiers, Features (marketing), Limits and `HasCapabilities` (runtime) |
+| [Changing plans](plan-changes.md) | Groups and tiers, upgrade now, downgrade at period end, `changePlan()`, widget states, the one-subscription-per-group safety net |
 | [Private plans](private-plans.md) | Custom plans, assignments, personal offers, $0 demo plans |
 | [B2B / team billing](b2b.md) | `company-id`, `billable_model`, `authorizeBillableUsing()` |
 | [Checkout hook](checkout-hook.md) | Server-side metadata and Stripe Connect options |
@@ -25,7 +26,7 @@ SubKit orchestrates subscriptions on top of Laravel Cashier: Plans, Plan Sets, t
 | Page | Covers |
 |------|--------|
 | [REST API](api.md) | Endpoints and required auth middleware |
-| [Events](events.md) | Cashier `WebhookHandled` and SubKit domain events |
+| [Events](events.md) | Cashier `WebhookHandled`, SubKit domain events and `SubscriptionPlanChanged` |
 | [Upgrading](upgrading.md) | Steps to take when moving between SubKit versions |
 
 See also [CHANGELOG](../CHANGELOG.md).

@@ -16,6 +16,16 @@ Per Plan Set you can configure:
 - **URLs** — default success, cancel, free, and guest redirect URLs
 - **Button Labels** — override button text per set
 
+## Plan groups and tiers
+
+A **group** is a billing rule: a billable holds one live subscription per group, and a plan change moves between plans of the same group. A **tier** ranks plans inside a group; `compareTo()` uses it, then the monthly-equivalent price, to tell an upgrade from a downgrade. See [Changing plans](plan-changes.md).
+
+Both live in the plan form under **Subscription rules (advanced)** (collapsed by default). The defaults are group `default` and tier `0`, so a project with a single ladder of plans needs to set nothing: ordering falls back to the price. Set tiers when the price does not give the order you want, and groups when a billable may hold several independent subscriptions (for example a base plan and an add-on).
+
+The group is also the Cashier subscription `type`, so checkout stores it there.
+
+**Plan Set or group?** A Plan Set is a *storefront*: which plans a page shows. A group is a *billing rule*: which plans exclude each other. They often coincide, but not always. One group can appear in several sets (a landing page and an in-app upgrade page), and one set can show plans of several groups. If they are the same thing for you, put all plans in the `default` group and ignore the field.
+
 ## Plan Features
 
 SubKit includes a normalized, many-to-many feature management system for **marketing and UI display**.
