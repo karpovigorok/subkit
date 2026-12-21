@@ -7,6 +7,17 @@ return [
     'plan_unchanged' => 'You are on :plan; no change is scheduled.',
     'plan_change_required' => 'You already have a paid subscription. Change its plan instead of subscribing again.',
 
+    'plan_change' => [
+        'current' => 'Current plan',
+        'upgrade' => 'Upgrade',
+        'downgrade' => 'Downgrade',
+        'scheduled' => 'Starts :date',
+        'pending_note' => 'Changes to :plan on :date',
+        'keep_current' => 'Keep current plan',
+        'confirm_upgrade' => 'Switch to :plan now? The prorated difference is charged immediately.',
+        'confirm_downgrade' => 'Switch to :plan at the end of the current billing period? You keep your current plan until then.',
+    ],
+
     'pricing' => [
         'toggle_monthly' => 'Monthly',
         'toggle_yearly' => 'Yearly',

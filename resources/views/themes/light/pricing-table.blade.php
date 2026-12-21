@@ -7,6 +7,7 @@
 @endPushOnce
 
 <div x-data="{ interval: '{{ $defaultInterval }}' }">
+    @include('subkit::partials.flash')
 
     {{-- Interval switcher — only shown when the set contains multiple intervals --}}
     @if (count($intervals) > 1)
@@ -57,6 +58,7 @@
                             'provider'         => $provider,
                             'freeUrl'          => $freeUrl,
                             'guestUrl'         => $guestUrl,
+                            'planState'        => $planStates[$plan->id] ?? null,
                             'labels'           => $labels,
                         ])
                     @endforeach
@@ -77,6 +79,7 @@
                     'provider'         => $provider,
                     'freeUrl'          => $freeUrl,
                             'guestUrl'         => $guestUrl,
+                    'planState'        => $planStates[$plan->id] ?? null,
                     'labels'           => $labels,
                 ])
             @empty

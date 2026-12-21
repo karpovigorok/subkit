@@ -95,7 +95,14 @@
         {{-- CTA --}}
         <div class="mt-8">
             @auth
-                @if (!$plan->price && !$plan->providerPrice($provider))
+                @if (! empty($planState) && $planState['state'] !== null)
+                    @include('subkit::partials.plan-state-cta', [
+                        'plan' => $plan, 'planState' => $planState,
+                        'wrapperClass' => '',
+                        'buttonClass' => 'w-full rounded-xl px-4 py-3 text-sm font-semibold tracking-wide text-white transition-all duration-300 '.($highlighted ? 'bg-gradient-to-r from-indigo-600 to-violet-600 shadow-[0_10px_24px_rgba(99,102,241,0.38)] hover:from-indigo-500 hover:to-violet-500' : 'bg-slate-900 shadow-[0_8px_20px_rgba(15,23,42,0.24)] hover:bg-slate-800'),
+                        'mutedClass' => 'block w-full cursor-default rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm font-semibold tracking-wide text-slate-500',
+                    ])
+                @elseif (!$plan->price && !$plan->providerPrice($provider))
                     {{-- Free plan --}}
                     @if (!empty($freeUrl) && $freeUrl !== '#')
                         <a href="{{ $freeUrl }}"

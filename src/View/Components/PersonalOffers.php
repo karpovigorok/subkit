@@ -5,9 +5,15 @@ namespace SubKit\View\Components;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use SubKit\Models\Plan;
+use SubKit\View\Components\Concerns\ResolvesPlanStates;
 
 class PersonalOffers extends BaseSubscriptionComponent
 {
+    use ResolvesPlanStates;
+
+    /** @var array<int, array<string, mixed>>  plan_id → state (see ResolvesPlanStates) */
+    public array $planStates = [];
+
     public readonly Collection $offers;
 
     public readonly string $resolvedSuccessUrl;
@@ -27,6 +33,8 @@ class PersonalOffers extends BaseSubscriptionComponent
         $this->offers = $billable
             ? $this->resolveOffers($billable)
             : new Collection;
+
+        $this->planStates = $this->planStates($this->offers, $billable, $this->provider);
 
         $this->resolvedSuccessUrl = $this->resolveUrl($this->successUrl);
     }
@@ -54,6 +62,7 @@ class PersonalOffers extends BaseSubscriptionComponent
             'successUrl' => $this->resolvedSuccessUrl,
             'cancelUrl' => url()->current(),
             'companyId' => $this->companyId,
+            'planStates' => $this->planStates,
             'labels' => [
                 'claim' => $this->claimLabel ?? __('subkit::messages.buttons.claim_offer'),
             ],

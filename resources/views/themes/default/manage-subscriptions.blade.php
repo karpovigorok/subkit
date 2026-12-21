@@ -1,4 +1,5 @@
 <div class="space-y-4 [font-family:Inter,Geist,ui-sans-serif,system-ui,sans-serif]">
+    @include('subkit::partials.flash')
 
     @if ($isGuest)
         <div class="rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-[0_8px_30px_rgba(2,6,23,0.06)]">
@@ -49,6 +50,18 @@
                     <p>Started <span class="font-medium text-slate-700">{{ $subscription->created_at->format('M j, Y') }}</span></p>
                     @if ($subscription->owner?->pm_type)
                         <p>Payment <span class="font-medium text-slate-700">{{ ucfirst($subscription->owner->pm_type) }}@if ($subscription->owner->pm_last_four) ···· {{ $subscription->owner->pm_last_four }}@endif</span></p>
+                    @endif
+
+                    @if ($plan && isset($pendingChanges[$subscription->id]))
+                        @php($pending = $pendingChanges[$subscription->id])
+                        <p>
+                            {{ __('subkit::messages.plan_change.pending_note', ['plan' => $pending->plan->name, 'date' => $pending->effective_at?->format('M j, Y') ?? '']) }}
+                            <form action="{{ route('subkit.manage.change-plan', $subscription->id) }}" method="POST" class="inline">
+                                @csrf
+                                <input type="hidden" name="plan_code" value="{{ $plan->code }}">
+                                <button type="submit" class="font-medium underline text-indigo-600 hover:text-indigo-500">{{ __('subkit::messages.plan_change.keep_current') }}</button>
+                            </form>
+                        </p>
                     @endif
 
                     @if ($subscription->onTrial() && $subscription->trial_ends_at)

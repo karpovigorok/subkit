@@ -19,6 +19,7 @@
     }"
     class="relative [font-family:Inter,Geist,ui-sans-serif,system-ui,sans-serif]"
 >
+    @include('subkit::partials.flash')
     <div class="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-56 w-[42rem] max-w-full rounded-full bg-indigo-500/10 blur-3xl"></div>
 
     {{-- Interval switcher --}}
@@ -76,6 +77,7 @@
                             'provider'         => $provider,
                             'freeUrl'          => $freeUrl,
                     'guestUrl'         => $guestUrl,
+                            'planState'        => $planStates[$plan->id] ?? null,
                             'labels'           => $labels,
                         ])
                     @empty
@@ -100,6 +102,7 @@
                     'provider'         => $provider,
                     'freeUrl'          => $freeUrl,
                     'guestUrl'         => $guestUrl,
+                    'planState'        => $planStates[$plan->id] ?? null,
                     'labels'           => $labels,
                 ])
             @empty

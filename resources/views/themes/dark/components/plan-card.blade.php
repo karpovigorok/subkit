@@ -79,7 +79,14 @@
     @endif
 
     @auth
-        @if (!$plan->price && !$plan->providerPrice($provider))
+        @if (! empty($planState) && $planState['state'] !== null)
+            @include('subkit::partials.plan-state-cta', [
+                'plan' => $plan, 'planState' => $planState,
+                'wrapperClass' => 'mt-6',
+                'buttonClass' => 'w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition '.($highlighted ? 'bg-indigo-500 hover:bg-indigo-400' : 'bg-gray-700 hover:bg-gray-600'),
+                'mutedClass' => 'block w-full cursor-default rounded-lg border border-gray-700 bg-gray-800 px-4 py-2.5 text-center text-sm font-semibold text-gray-400',
+            ])
+        @elseif (!$plan->price && !$plan->providerPrice($provider))
             {{-- Free plan --}}
             <div class="mt-6">
                 @if (!empty($freeUrl) && $freeUrl !== '#')

@@ -589,7 +589,8 @@ class SubscriptionService
         return [$current, $new, $priceId, $direction];
     }
 
-    private function planOfSubscription(CashierSubscription $subscription): ?Plan
+    /** The plan a subscription is on (by its provider price, or `local:{code}` for a demo plan). */
+    public function planOfSubscription(CashierSubscription $subscription): ?Plan
     {
         $price = (string) ($subscription->items->first()?->stripe_price ?? $subscription->stripe_price);
 

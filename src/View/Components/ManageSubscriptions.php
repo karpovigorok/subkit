@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use SubKit\Models\Plan;
 use SubKit\Models\PlanProviderPrice;
+use SubKit\Models\ScheduledPlanChange;
+use SubKit\Services\LocalSubscriptions;
 use SubKit\Services\SubscriptionService;
 
 class ManageSubscriptions extends BaseSubscriptionComponent
@@ -20,12 +22,16 @@ class ManageSubscriptions extends BaseSubscriptionComponent
 
     public readonly array $plans;
 
+    /** @var array<int, ScheduledPlanChange>  subscription id → the downgrade waiting for the period end */
+    public readonly array $pendingChanges;
+
     public function __construct(
         private readonly SubscriptionService $service,
         ?string $theme = null,
         public readonly string $returnUrl = '',
         public readonly ?string $guestRedirectUrl = null,
         public readonly ?string $companyId = null,
+        public readonly bool $showHistory = false,
     ) {
         parent::__construct($theme ?? 'default');
 
@@ -35,9 +41,15 @@ class ManageSubscriptions extends BaseSubscriptionComponent
 
         $billable = $this->resolveBillable($service);
 
-        $this->subscriptions = $billable !== null
+        $subscriptions = $billable !== null
             ? $service->forUser($billable)
             : new Collection;
+
+        $this->subscriptions = $this->showHistory ? $subscriptions : $this->currentPerGroup($subscriptions);
+        $this->pendingChanges = $this->subscriptions
+            ->mapWithKeys(fn ($subscription) => [$subscription->id => $service->scheduledPlanChange($subscription)])
+            ->filter()
+            ->all();
 
         $this->nextBillingDates = $this->resolveNextBillingDates();
         $this->plans = $this->resolvePlans();
@@ -62,6 +74,26 @@ class ManageSubscriptions extends BaseSubscriptionComponent
         }
     }
 
+    /**
+     * One subscription per plan group (a real one before a demo, then the newest), leaving out the ended
+     * and replaced ones. `show-history` lists everything.
+     */
+    private function currentPerGroup(Collection $subscriptions): Collection
+    {
+        $visible = $subscriptions->filter(
+            fn ($s) => ! in_array($s->stripe_status, ['canceled', 'incomplete_expired'], true)
+                && ($s->ends_at === null || $s->ends_at->isFuture())
+        );
+
+        return new Collection(
+            $visible->groupBy('type')
+                ->map(fn ($group) => LocalSubscriptions::preferred(new Collection($group->all())))
+                ->filter()
+                ->values()
+                ->all()
+        );
+    }
+
     protected function componentName(): string
     {
         return 'manage-subscriptions';
@@ -75,6 +107,7 @@ class ManageSubscriptions extends BaseSubscriptionComponent
             'subscriptions' => $this->subscriptions,
             'nextBillingDates' => $this->nextBillingDates,
             'plans' => $this->plans,
+            'pendingChanges' => $this->pendingChanges,
             'returnUrl' => $this->returnUrl,
             'guestRedirectUrl' => $this->guestRedirectUrl,
         ];

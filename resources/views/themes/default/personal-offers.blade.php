@@ -113,6 +113,15 @@
 
                 {{-- CTA --}}
                 <div class="mt-8">
+                    @php($offerState = $planStates[$offer->id] ?? null)
+                    @if ($offerState)
+                        {{-- Already paying for a plan of this group: switch it instead of subscribing again --}}
+                        @include('subkit::partials.plan-state-cta', [
+                            'plan' => $offer, 'planState' => $offerState,
+                            'buttonClass' => 'w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-semibold tracking-wide text-white shadow-[0_10px_24px_rgba(99,102,241,0.38)] transition-all duration-300 hover:from-indigo-500 hover:to-violet-500',
+                            'mutedClass' => 'block w-full cursor-default rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm font-semibold tracking-wide text-slate-500',
+                        ])
+                    @else
                     <form action="{{ route('subkit.checkout.redirect') }}" method="POST">
                         @csrf
                         <input type="hidden" name="plan_code"   value="{{ $offer->code }}">
@@ -130,6 +139,7 @@
                             {{ $labels['claim'] }}
                         </button>
                     </form>
+                    @endif
                 </div>
 
             </div>

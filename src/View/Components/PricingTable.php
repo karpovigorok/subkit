@@ -5,9 +5,15 @@ namespace SubKit\View\Components;
 use Illuminate\Database\Eloquent\Collection;
 use SubKit\Models\Plan;
 use SubKit\Models\PlanSet;
+use SubKit\View\Components\Concerns\ResolvesPlanStates;
 
 class PricingTable extends BaseSubscriptionComponent
 {
+    use ResolvesPlanStates;
+
+    /** @var array<int, array<string, mixed>>  plan_id → state (see ResolvesPlanStates) */
+    public array $planStates = [];
+
     /** @var Collection<Plan> */
     public Collection $plans;
 
@@ -96,6 +102,8 @@ class PricingTable extends BaseSubscriptionComponent
 
         $this->plans->load('features');
 
+        $this->planStates = $this->planStates($this->plans, $this->resolveViewBillable($this->companyId), $this->provider);
+
         $this->intervals = $this->plans
             ->pluck('interval')
             ->map(fn ($i) => $i->value)
@@ -146,6 +154,7 @@ class PricingTable extends BaseSubscriptionComponent
             'guestUrl' => $this->resolvedGuestUrl,
             'provider' => $this->provider,
             'labels' => $this->resolvedLabels,
+            'planStates' => $this->planStates,
         ];
     }
 }
