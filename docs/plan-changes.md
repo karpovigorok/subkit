@@ -45,7 +45,7 @@ try {
 }
 ```
 
-`PlanChangeException` is thrown when the plan is unknown or inactive, belongs to another group, has no price at the provider, when the current subscription is a local demo plan (it needs checkout, not a change), and when the provider cannot take the payment.
+`PlanChangeException` is thrown when the plan is unknown or inactive, belongs to another group, is private and not assigned to the billable, has no price at the provider, when the current subscription is a local demo plan (it needs checkout, not a change), and when the provider cannot take the payment.
 
 `SubKit::checkout()` for a group where the billable already has a live paid subscription throws `PlanChangeRequiredException` (it carries `subscription` and `planCode`) instead of opening a second subscription. The bundled endpoints handle it for you.
 

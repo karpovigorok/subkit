@@ -242,11 +242,12 @@ class SubscriptionService
         string $provider = 'stripe',
         array $options = [],
     ): CheckoutResult {
-        $plan = Plan::where('code', $planCode)->where('is_active', true)->firstOrFail();
+        $user = $this->user($userId ?? throw new RuntimeException('A user is required for checkout.'));
+
+        // A private plan is only for the billables it is assigned to.
+        $plan = Plan::where('code', $planCode)->where('is_active', true)->availableTo($user)->firstOrFail();
 
         $providerPrice = $plan->providerPrice($provider); // nullable — checked below
-
-        $user = $this->user($userId ?? throw new RuntimeException('A user is required for checkout.'));
 
         // A second paid subscription in the same group would be charged in parallel: switch plans instead.
         $live = $this->livePaidSubscription($user, $plan->group);
@@ -453,7 +454,7 @@ class SubscriptionService
     }
 
     /**
-     * Plans the subscription can move to: active, public plans of its group that have a price at the
+     * Plans the subscription can move to: active plans of its group (public ones and the private ones assigned to the billable) that have a price at the
      * provider. `upgrades` also holds plans of equal rank (they switch immediately). For a local (demo)
      * subscription the move goes through checkout, not changePlan().
      *
@@ -462,6 +463,7 @@ class SubscriptionService
     public function availablePlanChanges(CashierSubscription $subscription, string $provider = 'stripe'): array
     {
         $current = $this->planOfSubscription($subscription);
+        $owner = $subscription->owner;
 
         if ($current === null) {
             return ['upgrades' => new Collection, 'downgrades' => new Collection];
@@ -470,7 +472,7 @@ class SubscriptionService
         $others = Plan::query()
             ->where('group', $current->group)
             ->where('is_active', true)
-            ->where('is_private', false)
+            ->when($owner instanceof Model, fn ($q) => $q->availableTo($owner), fn ($q) => $q->public())
             ->whereKeyNot($current->getKey())
             ->whereHas('providerPrices', fn ($q) => $q->where('provider', $provider)->where('provider_price_id', '!=', ''))
             ->get()
@@ -571,7 +573,11 @@ class SubscriptionService
             throw PlanChangeException::needsCheckout();
         }
 
-        $new = Plan::where('code', $planCode)->where('is_active', true)->first()
+        $owner = $subscription->owner;
+
+        $new = Plan::where('code', $planCode)->where('is_active', true)
+            ->when($owner instanceof Model, fn ($q) => $q->availableTo($owner), fn ($q) => $q->public())
+            ->first()
             ?? throw PlanChangeException::unavailablePlan($planCode);
 
         $current = $this->planOfSubscription($subscription)

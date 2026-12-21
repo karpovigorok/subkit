@@ -64,3 +64,7 @@ When the assigned plan has a price of `$0`, clicking **Claim Offer** creates the
 
 For paid private plans, the standard Stripe Checkout flow is used.
 
+### Assignment is enforced on the server
+
+`SubKit::checkout()` and `SubKit::changePlan()` (so the web and API endpoints too) accept a private plan only for a billable it is assigned to; for anyone else the plan behaves as if it did not exist (`ModelNotFoundException` from checkout, `PlanChangeException` from a plan change). Hiding the plan from the pricing table is not what protects it. Assign the plan, in the admin or with `PlanAssignment`, before you sell it by code.
+

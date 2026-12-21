@@ -30,6 +30,12 @@ class FreePlanTest extends TestCase
         return User::factory()->create();
     }
 
+    /** A private plan is only for the billables it is assigned to, checkout included. */
+    private function assign(Plan $plan, User $user): void
+    {
+        PlanAssignment::create(['plan_id' => $plan->id, 'assignable_type' => User::class, 'assignable_id' => $user->id]);
+    }
+
     private function makeFreePlan(?string $code = null): Plan
     {
         $i = ++self::$seq;
@@ -78,6 +84,7 @@ class FreePlanTest extends TestCase
     {
         $user = $this->makeUser();
         $plan = $this->makeFreePlan();
+        $this->assign($plan, $user);
 
         $this->service()->checkout(
             planCode: $plan->code,
@@ -96,6 +103,7 @@ class FreePlanTest extends TestCase
     {
         $user = $this->makeUser();
         $plan = $this->makeFreePlan('my-demo-plan');
+        $this->assign($plan, $user);
 
         $this->service()->checkout(
             planCode: $plan->code,
@@ -114,6 +122,7 @@ class FreePlanTest extends TestCase
     {
         $user = $this->makeUser();
         $plan = $this->makeFreePlan();
+        $this->assign($plan, $user);
 
         $this->service()->checkout(
             planCode: $plan->code,
@@ -130,6 +139,7 @@ class FreePlanTest extends TestCase
     {
         $user = $this->makeUser();
         $plan = $this->makeFreePlan();
+        $this->assign($plan, $user);
 
         $result = $this->service()->checkout(
             planCode: $plan->code,

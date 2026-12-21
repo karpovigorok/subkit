@@ -18,6 +18,8 @@ Notes for upgrading between SubKit versions. See [CHANGELOG.md](../CHANGELOG.md)
 
 - **Checkout refuses a second subscription in a group.** `SubKit::checkout()` throws `PlanChangeRequiredException` (web: back with an error; API: `409` with `change_plan_url`) when the billable already has a live paid subscription in the plan's group. Point upgrade buttons at `change-plan`; the pricing table and personal offers do this on their own now.
 
+- **Private plans are enforced on the server** (behaviour change). `checkout()` and `changePlan()` refuse a private plan that is not assigned to the billable. Before, any active plan could be taken by posting its code. If you sell a private plan by code from your own code, create its `PlanAssignment` for the billable first (see [Private plans](private-plans.md#assignment-is-enforced-on-the-server)). Private plans assigned to a billable now also appear in `availablePlanChanges()`.
+
 - **Webhooks.** Add `subscription_schedule.released` and `subscription_schedule.canceled` in Stripe (see [Stripe setup](stripe.md)).
 
 - **New ability `change_plan`** for `authorizeBillableUsing()`. A rule that does not match on the ability string treats it like the others; a `match` with a strict `default` already covers it.

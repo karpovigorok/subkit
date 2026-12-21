@@ -148,6 +148,19 @@ class Plan extends Model
         $query->where('is_private', false);
     }
 
+    /**
+     * Plans the billable may subscribe to: every public plan, and the private plans assigned to it
+     * (by class or morph alias, whichever the assignment was stored with).
+     */
+    public function scopeAvailableTo(Builder $query, Model $billable): void
+    {
+        $query->where(fn (Builder $q) => $q
+            ->where('is_private', false)
+            ->orWhereHas('assignments', fn (Builder $a) => $a
+                ->whereIn('assignable_type', array_unique([$billable::class, $billable->getMorphClass()]))
+                ->where('assignable_id', $billable->getKey())));
+    }
+
     public function getLimit(string $key, mixed $default = null): mixed
     {
         $limit = $this->limits->firstWhere('key', $key);
