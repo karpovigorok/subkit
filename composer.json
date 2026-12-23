@@ -60,6 +60,13 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "phpstan/extension-installer": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-fzw3-cjhk-3239": "openspout ODS/XLSX readers only. Filament uses just the XLSX writer and requires openspout ^4.23, which has no fixed release. Remove once Filament allows a fixed version."
+                }
+            }
         }
     },
     "extra": {
