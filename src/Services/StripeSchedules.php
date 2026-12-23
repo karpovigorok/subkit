@@ -56,6 +56,10 @@ class StripeSchedules
      */
     private function setPhases(object $stripe, string $scheduleId, string $currentPrice, int $quantity, object $current, string $newPriceId, string $interval, int $count): void
     {
+        // The phases sent here replace the ones Stripe copied from the subscription: without its
+        // trial_end a running trial would end now and the full current price would be invoiced.
+        $trial = ($current->trial_end ?? null) ? ['trial_end' => $current->trial_end] : [];
+
         $payload = fn (array $length) => [
             'end_behavior' => 'release',
             'metadata' => ['subkit_pending_price' => $newPriceId],
@@ -64,7 +68,7 @@ class StripeSchedules
                     'items' => [['price' => $currentPrice, 'quantity' => $quantity]],
                     'start_date' => $current->start_date,
                     'end_date' => $current->end_date,
-                ],
+                ] + $trial,
                 [
                     'items' => [['price' => $newPriceId, 'quantity' => $quantity]],
                     'proration_behavior' => 'none',

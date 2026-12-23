@@ -15,11 +15,11 @@ class StripeSchedulesTest extends TestCase
     /** @var list<array{string, mixed}> */
     private array $calls = [];
 
-    private function subscription(callable $update): CashierSubscription
+    private function subscription(callable $update, array $phase = []): CashierSubscription
     {
-        $schedules = new class($this->calls, $update)
+        $schedules = new class($this->calls, $update, $phase)
         {
-            public function __construct(private array &$calls, private $update) {}
+            public function __construct(private array &$calls, private $update, private array $phase) {}
 
             public function create(array $params): StripeObject
             {
@@ -27,7 +27,7 @@ class StripeSchedulesTest extends TestCase
 
                 return StripeObject::constructFrom([
                     'id' => 'sub_sched_1',
-                    'phases' => [['start_date' => 1000, 'end_date' => 2000]],
+                    'phases' => [['start_date' => 1000, 'end_date' => 2000] + $this->phase],
                 ]);
             }
 
@@ -100,6 +100,17 @@ class StripeSchedulesTest extends TestCase
             'proration_behavior' => 'none',
             'duration' => ['interval' => 'month', 'interval_count' => 1],
         ], $update['phases'][1]);
+    }
+
+    public function test_a_downgrade_during_a_trial_keeps_the_trial(): void
+    {
+        $subscription = $this->subscription(fn () => StripeObject::constructFrom([]), ['trial_end' => 2000]);
+
+        (new StripeSchedules)->scheduleChange($subscription, 'price_starter');
+
+        $phases = collect($this->calls)->firstWhere(0, 'update')[1]['phases'];
+        $this->assertSame(2000, $phases[0]['trial_end']);
+        $this->assertArrayNotHasKey('trial_end', $phases[1]);
     }
 
     public function test_an_older_api_version_that_does_not_know_duration_gets_iterations(): void
